@@ -25,6 +25,7 @@ import java.util.Properties;
 
 import org.apache.hadoop.conf.Configuration;
 import org.apache.nutch.metadata.Metadata;
+import org.apache.nutch.net.protocols.ProtocolHeaders;
 import org.apache.nutch.net.protocols.Response;
 import org.apache.nutch.parse.HTMLMetaTags;
 import org.apache.nutch.parse.HtmlParseFilter;
@@ -76,6 +77,8 @@ public class HTMLLanguageParser implements HtmlParseFilter {
   }
 
   private Configuration conf;
+
+  private ProtocolHeaders protocolHeaders = new ProtocolHeaders(null);
 
   /**
    * Scan the HTML document looking at possible indications of content language<br>
@@ -133,7 +136,8 @@ public class HTMLLanguageParser implements HtmlParseFilter {
       return lang;
     }
 
-    lang = page.getData().getContentMeta().get(Response.CONTENT_LANGUAGE);
+    lang = protocolHeaders.get(page.getData().getContentMeta(),
+        Response.CONTENT_LANGUAGE);
 
     return lang;
   }
@@ -315,6 +319,7 @@ public class HTMLLanguageParser implements HtmlParseFilter {
   @Override
   public void setConf(Configuration conf) {
     this.conf = conf;
+    this.protocolHeaders = new ProtocolHeaders(conf);
     contentMaxlength = conf.getInt("lang.analyze.max.length", -1);
     onlyCertain = conf.getBoolean("lang.identification.only.certain", false);
     String[] policy = conf.getStrings("lang.extraction.policy");

@@ -17,7 +17,10 @@
 package org.apache.nutch.protocol;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -39,6 +42,7 @@ import java.util.regex.Pattern;
 import org.apache.hadoop.conf.Configuration;
 import org.apache.hadoop.io.Text;
 import org.apache.nutch.crawl.CrawlDatum;
+import org.apache.nutch.metadata.Metadata;
 import org.apache.nutch.metadata.Nutch;
 import org.apache.nutch.net.protocols.Response;
 import org.junit.jupiter.api.AfterEach;
@@ -292,6 +296,65 @@ public abstract class AbstractHttpProtocolPluginTest {
       assertEquals("text/html", content.getContentType(), "ContentType " + url);
     }
     return protocolOutput;
+  }
+
+  /**
+   * Contract every HTTP protocol plugin must fulfill: response headers sent by
+   * the server are stored under the header prefix and cannot override metadata
+   * written by Nutch, even if the header names collide with internal keys.
+   */
+  protected void assertRemoteHeadersCannotSpoofInternalKeys() throws Exception {
+    launchServer("/spoof", responseHeader //
+        + Nutch.FETCH_STATUS_KEY + ": 1\r\n" //
+        + Response.FETCH_TIME + ": 0\r\n" //
+        + Response.IP_ADDRESS + ": 6.6.6.6\r\n" //
+        + Response.RESPONSE_HEADERS + ": spoofed\r\n" //
+        + "X-Custom: v\r\n" //
+        + "X-Multi: a\r\n" //
+        + "X-Multi: b\r\n" //
+        + simpleContent);
+    Metadata md = fetchPage("/spoof", 200).getContent().getMetadata();
+
+    assertNull(md.get(Nutch.FETCH_STATUS_KEY));
+    assertNotEquals("0", md.get(Response.FETCH_TIME));
+    assertNull(md.get(Response.IP_ADDRESS)); // store.ip.address is off
+    assertNotEquals("spoofed", md.get(Response.RESPONSE_HEADERS));
+
+    assertEquals("1", md.get("http.header." + Nutch.FETCH_STATUS_KEY));
+    assertEquals("6.6.6.6", md.get("http.header." + Response.IP_ADDRESS));
+    assertEquals("text/html", md.get("http.header.content-type"));
+    assertEquals("v", md.get("http.header.x-custom"));
+    // multi-valued headers: all values are kept, the first one is returned
+    assertArrayEquals(new String[] { "a", "b" },
+        md.getValues("http.header.x-multi"));
+    assertEquals("a", md.get("http.header.x-multi"));
+  }
+
+  /**
+   * Contract every HTTP protocol plugin must fulfill: the redirect target is
+   * read from the (prefixed) <code>Location</code> header and returned as
+   * argument of the {@link ProtocolStatus}, resolved against the request URL.
+   */
+  protected void assertRedirectTargetInProtocolStatus() throws Exception {
+    Map<String, byte[]> responses = new TreeMap<>();
+    responses.put("/redirect-rel",
+        (redirect301.replace("Location: https://nutch.apache.org/",
+            "Location: /target")).getBytes(UTF_8));
+    responses.put("/redirect-rel-lc",
+        (redirect302.replace("Location: https://nutch.apache.org/",
+            "location: /target2")).getBytes(UTF_8));
+    launchServer(responses);
+
+    ProtocolStatus status = fetchPage("/redirect-rel", 301).getStatus();
+    assertEquals(ProtocolStatus.MOVED, status.getCode());
+    assertEquals(new URL(protocol, localHost, serverPort, "/target").toString(),
+        status.getArgs()[0]);
+
+    status = fetchPage("/redirect-rel-lc", 302).getStatus();
+    assertEquals(ProtocolStatus.TEMP_MOVED, status.getCode());
+    assertEquals(
+        new URL(protocol, localHost, serverPort, "/target2").toString(),
+        status.getArgs()[0]);
   }
 
   public static String getHeaders(ProtocolOutput response) {

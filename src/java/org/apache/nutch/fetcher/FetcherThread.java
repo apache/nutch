@@ -48,7 +48,9 @@ import org.apache.nutch.net.URLExemptionFilters;
 import org.apache.nutch.net.URLFilterException;
 import org.apache.nutch.net.URLFilters;
 import org.apache.nutch.net.URLNormalizers;
+import org.apache.nutch.net.protocols.ProtocolHeaders;
 import org.apache.nutch.net.protocols.ProtocolLogUtil;
+import org.apache.nutch.net.protocols.Response;
 import org.apache.nutch.parse.Outlink;
 import org.apache.nutch.parse.Parse;
 import org.apache.nutch.parse.ParseData;
@@ -113,6 +115,7 @@ public class FetcherThread extends Thread {
   URLNormalizers normalizersForOutlinks;
 
   private boolean skipTruncated;
+  private ProtocolHeaders protocolHeaders;
   private boolean deleteFailedParse;
 
   private boolean halted = false;
@@ -183,6 +186,7 @@ public class FetcherThread extends Thread {
     this.scfilters = new ScoringFilters(conf);
     this.parseUtil = new ParseUtil(conf);
     this.skipTruncated = conf.getBoolean(ParseSegment.SKIP_TRUNCATED, true);
+    this.protocolHeaders = new ProtocolHeaders(conf);
     this.deleteFailedParse = conf.getBoolean(ParseSegment.DELETE_FAILED_PARSE, false);
     this.signatureWithoutParsing = conf.getBoolean("fetcher.signature", false);
     this.protocolFactory = new ProtocolFactory(conf);
@@ -730,7 +734,8 @@ public class FetcherThread extends Thread {
       }
 
       if (status == CrawlDatum.STATUS_FETCH_SUCCESS) {
-        if (parsing && !(skipTruncated && ParseSegment.isTruncated(content))) {
+        if (parsing && !(skipTruncated
+            && ParseSegment.isTruncated(content, protocolHeaders))) {
           try {
             parseResult = this.parseUtil.parse(content);
           } catch (Exception e) {
@@ -849,10 +854,14 @@ public class FetcherThread extends Thread {
             FetcherThreadEvent reportEvent = new FetcherThreadEvent(PublishEventType.REPORT, url.toString());
             reportEvent.addOutlinksToEventData(outlinkList);
             reportEvent.addEventData(Nutch.FETCH_EVENT_TITLE, parseData.getTitle());
-            reportEvent.addEventData(Nutch.FETCH_EVENT_CONTENTTYPE, parseData.getContentMeta().get("content-type"));
+            reportEvent.addEventData(Nutch.FETCH_EVENT_CONTENTTYPE,
+                protocolHeaders.get(parseData.getContentMeta(),
+                    Response.CONTENT_TYPE));
             reportEvent.addEventData(Nutch.FETCH_EVENT_SCORE, datum.getScore());
             reportEvent.addEventData(Nutch.FETCH_EVENT_FETCHTIME, datum.getFetchTime());
-            reportEvent.addEventData(Nutch.FETCH_EVENT_CONTENTLANG, parseData.getContentMeta().get("content-language"));
+            reportEvent.addEventData(Nutch.FETCH_EVENT_CONTENTLANG,
+                protocolHeaders.get(parseData.getContentMeta(),
+                    Response.CONTENT_LANGUAGE));
             publisher.publish(reportEvent, conf);
           }
 

@@ -30,6 +30,7 @@ import org.slf4j.LoggerFactory;
 import org.apache.hadoop.conf.Configuration;
 
 import org.apache.nutch.metadata.Metadata;
+import org.apache.nutch.net.protocols.ProtocolHeaders;
 import org.apache.nutch.net.protocols.Response;
 import org.apache.nutch.parse.Parse;
 import org.apache.nutch.parse.ParseData;
@@ -49,12 +50,15 @@ public class ZipTextExtractor {
 
   private Configuration conf;
 
+  private ProtocolHeaders protocolHeaders;
+
   /**
    * Creates a new instance of ZipTextExtractor
    * @param conf a populated {@link Configuration}
    */
   public ZipTextExtractor(Configuration conf) {
     this.conf = conf;
+    this.protocolHeaders = new ProtocolHeaders(conf);
   }
 
   public String extractText(InputStream input, String url,
@@ -86,9 +90,9 @@ public class ZipTextExtractor {
           String contentType = tika.detect(fname);
           try {
             Metadata metadata = new Metadata();
-            metadata.set(Response.CONTENT_LENGTH,
+            protocolHeaders.set(metadata, Response.CONTENT_LENGTH,
                 Long.toString(entry.getSize()));
-            metadata.set(Response.CONTENT_TYPE, contentType);
+            protocolHeaders.set(metadata, Response.CONTENT_TYPE, contentType);
             Content content = new Content(newurl, base, b, contentType,
                 metadata, this.conf);
             Parse parse = new ParseUtil(this.conf).parse(content).get(

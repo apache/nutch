@@ -104,25 +104,23 @@ public class TestResponse extends AbstractHttpProtocolPluginTest {
     String value = "headervalue";
     launchServer(getResponses(value));
 
-    LOG.info(
-        "Testing standard HTTP header \"Location\": expected case-insensitive and error-tolerant matching");
+    LOG.info("Testing standard HTTP header \"Location\": "
+        + "expected case-insensitive matching");
     headerTest(301, "Location", value, "Location");
     headerTest(301, "Location", value, "location");
     headerTest(301, "location", value, "Location");
     headerTest(301, "LOCATION", value, "Location");
-    // only with SpellCheckedMetadata:
-    // headerTest(301, "Loction", value, "Location");
+    // A misspelled "Loction" header is NOT found as "Location". This follows
+    // StormCrawler: header names are lower-cased, no error-tolerant matching.
+    headerTest(301, "Loction", null, "Location");
+    headerTest(301, "Loction", value, "Loction");
+    headerTest(301, "Loction", value, "LOCTION");
 
-    LOG.info(
-        "Testing non-standard HTTP header \"MyCustomHeader\": only exact matching");
+    LOG.info("Testing non-standard HTTP header \"MyCustomHeader\": "
+        + "case-insensitive matching");
     headerTest(200, "MyCustomHeader", value, "MyCustomHeader");
-    /*
-     * The following case-insensitive or approximate look-ups are not supported
-     * for non-standard headers by SpellCheckedMetadata:
-     */
-    // testHeader(200, "MyCustomHeader", value, "mycustomheader");
-    // testHeader(200, "mycustomheader", value, "MyCustomHeader");
-    // testHeader(200, "MYCUSTOMHEADER", value, "MyCustomHeader");
+    headerTest(200, "MyCustomHeader", value, "mycustomheader");
+    headerTest(200, "MyCustomHeader", value, "MYCUSTOMHEADER");
   }
 
   @Disabled("Only for benchmarking")
@@ -141,8 +139,7 @@ public class TestResponse extends AbstractHttpProtocolPluginTest {
       headerTest(301, "Location", value, "location");
       headerTest(301, "location", value, "Location");
       headerTest(301, "LOCATION", value, "Location");
-      // only with SpellCheckedMetadata:
-      // headerTest(301, "Loction", value, "Location");
+      headerTest(301, "Loction", null, "Location");
     }
     long elapsed = System.currentTimeMillis() - start;
     LOG.info("Benchmark finished, elapsed: {}, {}ms per call", elapsed,

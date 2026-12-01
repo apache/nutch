@@ -46,6 +46,7 @@ import org.apache.nutch.metadata.Metadata;
 import org.apache.nutch.metadata.Nutch;
 import org.apache.nutch.metrics.LatencyTestUtil;
 import org.apache.nutch.metrics.NutchMetrics;
+import org.apache.nutch.net.protocols.ProtocolHeaders;
 import org.apache.nutch.net.protocols.Response;
 import org.apache.nutch.protocol.Content;
 import org.apache.nutch.util.NutchConfiguration;
@@ -53,6 +54,7 @@ import org.apache.nutch.util.ReducerContextWrapper;
 import org.junit.jupiter.api.Test;
 
 public class TestParseSegment {
+  private static ProtocolHeaders headers = new ProtocolHeaders(null);
   private static byte[] BYTES = "the quick brown fox".getBytes(StandardCharsets.UTF_8);
 
   @Test
@@ -63,22 +65,24 @@ public class TestParseSegment {
     metadata.set(Response.TRUNCATED_CONTENT, "true");
     content.setMetadata(metadata);
     content.setContent(BYTES);
-    assertTrue(ParseSegment.isTruncated(content));
+    assertTrue(ParseSegment.isTruncated(content, headers));
 
     metadata.set(Response.TRUNCATED_CONTENT, "false");
-    assertFalse(ParseSegment.isTruncated(content));
+    assertFalse(ParseSegment.isTruncated(content, headers));
 
     //test that truncated_content does override length field
     metadata = new Metadata();
     metadata.set(Response.TRUNCATED_CONTENT, "false");
-    metadata.set(Response.CONTENT_LENGTH, Integer.toString(BYTES.length + 10));
-    assertFalse(ParseSegment.isTruncated(content));
+    headers.set(metadata, Response.CONTENT_LENGTH,
+        Integer.toString(BYTES.length + 10));
+    assertFalse(ParseSegment.isTruncated(content, headers));
 
     //test that truncated_content does override length field
     metadata = new Metadata();
     metadata.set(Response.TRUNCATED_CONTENT, "true");
-    metadata.set(Response.CONTENT_LENGTH, Integer.toString(BYTES.length));
-    assertFalse(ParseSegment.isTruncated(content));
+    headers.set(metadata, Response.CONTENT_LENGTH,
+        Integer.toString(BYTES.length));
+    assertFalse(ParseSegment.isTruncated(content, headers));
 
   }
 
@@ -86,13 +90,34 @@ public class TestParseSegment {
   public void testLength() throws Exception {
     Content content = new Content();
     Metadata metadata = new Metadata();
-    metadata.set(Response.CONTENT_LENGTH, Integer.toString(BYTES.length));
+    headers.set(metadata, Response.CONTENT_LENGTH,
+        Integer.toString(BYTES.length));
     content.setMetadata(metadata);
     content.setContent(BYTES);
-    assertFalse(ParseSegment.isTruncated(content));
+    assertFalse(ParseSegment.isTruncated(content, headers));
 
-    metadata.set(Response.CONTENT_LENGTH, Integer.toString(BYTES.length * 2));
-    assertTrue(ParseSegment.isTruncated(content));
+    headers.set(metadata, Response.CONTENT_LENGTH,
+        Integer.toString(BYTES.length * 2));
+    assertTrue(ParseSegment.isTruncated(content, headers));
+  }
+
+  @Test
+  public void testLengthWithCustomHeaderPrefix() {
+    Configuration conf = new Configuration(false);
+    conf.set(ProtocolHeaders.PREFIX_PROPERTY, "remote.");
+    ProtocolHeaders customHeaders = new ProtocolHeaders(conf);
+
+    Content content = new Content();
+    Metadata metadata = new Metadata();
+    metadata.set("remote.content-length", Integer.toString(BYTES.length * 2));
+    content.setMetadata(metadata);
+    content.setContent(BYTES);
+    assertTrue(ParseSegment.isTruncated(content, customHeaders));
+    // the header is not found using the default prefix
+    assertFalse(ParseSegment.isTruncated(content, headers));
+
+    metadata.set("remote.content-length", Integer.toString(BYTES.length));
+    assertFalse(ParseSegment.isTruncated(content, customHeaders));
   }
 
   @Test
@@ -102,7 +127,7 @@ public class TestParseSegment {
     Metadata metadata = new Metadata();
     content.setMetadata(metadata);
     content.setContent(BYTES);
-    assertFalse(ParseSegment.isTruncated(content));
+    assertFalse(ParseSegment.isTruncated(content, headers));
   }
 
   /**

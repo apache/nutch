@@ -21,8 +21,15 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 import java.util.Map;
 import java.util.TreeMap;
 
+import org.apache.nutch.metadata.Metadata;
+import org.apache.nutch.net.protocols.Response;
 import org.apache.nutch.protocol.AbstractHttpProtocolPluginTest;
+import org.apache.nutch.protocol.ProtocolFactory;
 import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Test cases for protocol-okhttp
@@ -51,4 +58,40 @@ public class TestProtocolOkHttp extends AbstractHttpProtocolPluginTest {
     fetchPage("/brokenpage.jsp", 500);
   }
 
+  @Test
+  public void testRemoteHeadersCannotSpoofInternalKeys() throws Exception {
+    assertRemoteHeadersCannotSpoofInternalKeys();
+  }
+
+  @Test
+  public void testRedirectTargetInProtocolStatus() throws Exception {
+    assertRedirectTargetInProtocolStatus();
+  }
+
+  /**
+   * Remote headers named like the internal pseudo-headers must neither
+   * overwrite the values Nutch stores (IP address, response headers) when these
+   * are enabled, nor get lost: they are kept under the header prefix. This
+   * guards the order of the response header handling in the okhttp interceptor.
+   */
+  @Test
+  public void testRemoteHeadersCannotSpoofInternalKeysIpAndHeadersStored()
+      throws Exception {
+    conf.setBoolean("store.ip.address", true);
+    conf.setBoolean("store.http.headers", true);
+    http = new ProtocolFactory(conf).getProtocolById(getPluginClassName());
+    http.setConf(conf);
+
+    launchServer("/spoof", responseHeader //
+        + Response.IP_ADDRESS + ": 6.6.6.6\r\n" //
+        + Response.RESPONSE_HEADERS + ": spoofed\r\n" //
+        + simpleContent);
+    Metadata md = fetchPage("/spoof", 200).getContent().getMetadata();
+
+    assertEquals("127.0.0.1", md.get(Response.IP_ADDRESS));
+    assertNotEquals("spoofed", md.get(Response.RESPONSE_HEADERS));
+    assertTrue(md.get(Response.RESPONSE_HEADERS).startsWith("HTTP/"),
+        "response headers: " + md.get(Response.RESPONSE_HEADERS));
+    assertEquals("6.6.6.6", md.get("http.header." + Response.IP_ADDRESS));
+  }
 }

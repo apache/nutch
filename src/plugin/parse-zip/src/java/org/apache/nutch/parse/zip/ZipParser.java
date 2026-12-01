@@ -28,6 +28,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import org.apache.nutch.metadata.Metadata;
+import org.apache.nutch.net.protocols.ProtocolHeaders;
 import org.apache.nutch.net.protocols.Response;
 import org.apache.nutch.parse.Outlink;
 import org.apache.nutch.parse.Parse;
@@ -49,6 +50,7 @@ public class ZipParser implements Parser {
   private static final Logger LOG = LoggerFactory
       .getLogger(MethodHandles.lookup().lookupClass());
   private Configuration conf;
+  private ProtocolHeaders protocolHeaders = new ProtocolHeaders(null);
 
   /** Creates a new instance of ZipParser */
   public ZipParser() {
@@ -63,7 +65,7 @@ public class ZipParser implements Parser {
     List<Outlink> outLinksList = new ArrayList<Outlink>();
 
     try {
-      final String contentLen = content.getMetadata().get(
+      final String contentLen = protocolHeaders.get(content.getMetadata(),
           Response.CONTENT_LENGTH);
       final int len = Integer.parseInt(contentLen);
       LOG.debug("ziplen: {}", len);
@@ -110,6 +112,7 @@ public class ZipParser implements Parser {
   @Override
   public void setConf(Configuration conf) {
     this.conf = conf;
+    this.protocolHeaders = new ProtocolHeaders(conf);
   }
 
   @Override
@@ -133,7 +136,8 @@ public class ZipParser implements Parser {
     ZipParser parser = new ZipParser();
     parser.setConf(conf);
     Metadata meta = new Metadata();
-    meta.add(Response.CONTENT_LENGTH, ""+file.length());
+    new ProtocolHeaders(conf).add(meta, Response.CONTENT_LENGTH,
+        "" + file.length());
     ParseResult parseResult = parser.getParse(new Content(url, url, bytes,
         "application/zip", meta, conf));
     Parse p = parseResult.get(url);

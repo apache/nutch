@@ -36,6 +36,7 @@ import org.apache.hadoop.io.SequenceFile;
 import org.apache.hadoop.io.Text;
 import org.apache.nutch.metadata.Metadata;
 import org.apache.nutch.metrics.ErrorTracker;
+import org.apache.nutch.net.protocols.ProtocolHeaders;
 import org.apache.nutch.protocol.Content;
 import org.apache.nutch.util.NutchConfiguration;
 import org.junit.jupiter.api.Test;
@@ -144,7 +145,7 @@ public class TestCommonCrawlDataDumper {
 
   /**
    * With gzip and epoch filenames both enabled, CommonCrawlDataDumper copies
-   * the crawled metadata key "date" into each tar entry name. That value
+   * the crawled "Date" response header into each tar entry name. That value
    * comes from a response header a remote server controls, so it must not be
    * able to change the directory an entry is written under.
    *
@@ -206,9 +207,9 @@ public class TestCommonCrawlDataDumper {
   /**
    * Writes the two test documents as a single SequenceFile at
    * {@code segment/content/part-00000/data}. That is the layout the dumper
-   * scans for, so the file must sit in exactly this location. Each document
-   * is stored with its own URL and a metadata record holding only the
-   * lowercase "date" key.
+   * scans for, so the file must sit in exactly this location. Each document is
+   * stored with its own URL and a metadata record holding only the "date"
+   * response header.
    */
   private void writeContentSegment(File segmentDir, String unsafeUrl,
       String unsafeDate, String benignUrl, String benignDate) throws Exception {
@@ -230,14 +231,15 @@ public class TestCommonCrawlDataDumper {
   }
 
   /**
-   * Builds a Content record whose metadata has only the lowercase key "date".
-   * The dumper reads that exact key when it builds the entry name, so using a
-   * different case would bypass the code path under test.
+   * Builds a Content record whose metadata has only the "date" response header.
+   * The header is stored by {@link ProtocolHeaders} under the same key
+   * (<code>http.header.date</code>) which the dumper reads when it builds the
+   * entry name, regardless of the case of the header name.
    */
   private Content contentWithDate(String url, String date, byte[] body,
       Configuration conf) {
     Metadata metadata = new Metadata();
-    metadata.set("date", date);
+    new ProtocolHeaders(conf).set(metadata, "date", date);
     return new Content(url, url, body, "text/html", metadata, conf);
   }
 

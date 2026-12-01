@@ -31,9 +31,10 @@ import org.apache.commons.httpclient.HttpClient;
 
 
 import org.apache.nutch.crawl.CrawlDatum;
+import org.apache.nutch.metadata.CaseInsensitiveMetadata;
 import org.apache.nutch.metadata.Metadata;
-import org.apache.nutch.metadata.SpellCheckedMetadata;
 import org.apache.nutch.net.protocols.HttpDateFormat;
+import org.apache.nutch.net.protocols.ProtocolHeaders;
 import org.apache.nutch.net.protocols.Response;
 import org.apache.nutch.protocol.http.api.HttpBase;
 import org.apache.hadoop.io.Text;
@@ -47,7 +48,8 @@ public class HttpResponse implements Response {
   private URL url;
   private byte[] content;
   private int code;
-  private Metadata headers = new SpellCheckedMetadata();
+  private Metadata headers = new CaseInsensitiveMetadata();
+  private final ProtocolHeaders protocolHeaders;
 
   /**
    * Fetches the given <code>url</code> and prepares HTTP response.
@@ -68,6 +70,7 @@ public class HttpResponse implements Response {
   HttpResponse(Http http, URL url, CrawlDatum datum, boolean followRedirects)
       throws IOException {
 
+    this.protocolHeaders = http.getProtocolHeaders();
     // Prepare GET method for HTTP request
     this.url = url;
     GetMethod get = new GetMethod(url.toString());
@@ -134,12 +137,12 @@ public class HttpResponse implements Response {
       Header[] heads = get.getResponseHeaders();
 
       for (int i = 0; i < heads.length; i++) {
-        headers.set(heads[i].getName(), heads[i].getValue());
+        protocolHeaders.add(headers, heads[i].getName(), heads[i].getValue());
       }
 
       // Limit download size
       int contentLength = Integer.MAX_VALUE;
-      String contentLengthString = headers.get(Response.CONTENT_LENGTH);
+      String contentLengthString = getHeader(Response.CONTENT_LENGTH);
       if (contentLengthString != null) {
         try {
           contentLength = Integer.parseInt(contentLengthString.trim());
@@ -191,7 +194,7 @@ public class HttpResponse implements Response {
       // Extract gzip, x-gzip and deflate content
       if (content != null) {
         // check if we have to uncompress it
-        String contentEncoding = headers.get(Response.CONTENT_ENCODING);
+        String contentEncoding = getHeader(Response.CONTENT_ENCODING);
         if (contentEncoding != null && Http.LOG.isTraceEnabled())
           fetchTrace.append("; Content-Encoding: " + contentEncoding);
         if ("gzip".equals(contentEncoding) || "x-gzip".equals(contentEncoding)) {
@@ -231,7 +234,7 @@ public class HttpResponse implements Response {
 
   @Override
   public String getHeader(String name) {
-    return headers.get(name);
+    return protocolHeaders.get(headers, name);
   }
 
   @Override

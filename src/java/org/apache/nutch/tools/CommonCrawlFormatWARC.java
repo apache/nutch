@@ -188,7 +188,7 @@ public class CommonCrawlFormatWARC extends AbstractCommonCrawlFormat {
     if (StringUtils.isNotBlank(IP))
       record.addExtraHeader(WARCConstants.HEADER_KEY_IP, IP);
 
-    if (ParseSegment.isTruncated(content))
+    if (ParseSegment.isTruncated(content, protocolHeaders))
       record.addExtraHeader(WARCConstants.HEADER_KEY_TRUNCATED, "unspecified");
 
     ByteArrayOutputStream output = new ByteArrayOutputStream();

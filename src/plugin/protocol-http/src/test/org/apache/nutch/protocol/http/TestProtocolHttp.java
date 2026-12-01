@@ -51,4 +51,13 @@ public class TestProtocolHttp extends AbstractHttpProtocolPluginTest {
     fetchPage("/brokenpage.jsp", 500);
   }
 
+  @Test
+  public void testRemoteHeadersCannotSpoofInternalKeys() throws Exception {
+    assertRemoteHeadersCannotSpoofInternalKeys();
+  }
+
+  @Test
+  public void testRedirectTargetInProtocolStatus() throws Exception {
+    assertRedirectTargetInProtocolStatus();
+  }
 }

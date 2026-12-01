@@ -24,6 +24,7 @@ import org.apache.hadoop.conf.Configuration;
 import org.apache.nutch.crawl.CrawlDatum;
 import org.apache.nutch.metadata.Metadata;
 import org.apache.nutch.net.protocols.HttpDateFormat;
+import org.apache.nutch.net.protocols.ProtocolHeaders;
 import org.apache.nutch.net.protocols.Response;
 import org.apache.nutch.protocol.Content;
 import org.apache.tika.Tika;
@@ -60,6 +61,7 @@ public class FileResponse {
 
   private final File file;
   private Configuration conf;
+  private final ProtocolHeaders protocolHeaders;
 
   private Tika tika;
 
@@ -77,7 +79,7 @@ public class FileResponse {
    * @return the header value
    */
   public String getHeader(String name) {
-    return headers.get(name);
+    return protocolHeaders.get(headers, name);
   }
 
   public byte[] getContent() {
@@ -102,6 +104,7 @@ public class FileResponse {
   public FileResponse(URL url, CrawlDatum datum, File file, Configuration conf)
       throws FileException, IOException {
 
+    this.protocolHeaders = file.getProtocolHeaders();
     this.orig = url.toString();
     this.base = url.toString();
     this.file = file;
@@ -154,15 +157,15 @@ public class FileResponse {
         // URL
         // by first converting it into a URI, via the toURI method, and then
         // converting the URI into a URL via the URI.toURL method.
-        headers.set(Response.LOCATION, f.getCanonicalFile().toURI().toURL()
-            .toString());
+        protocolHeaders.set(headers, Response.LOCATION,
+            f.getCanonicalFile().toURI().toURL().toString());
 
         this.code = 300; // http redirect
         return;
       }
       if (f.lastModified() <= datum.getModifiedTime()) {
         this.code = 304;
-        this.headers.set("Last-Modified",
+        protocolHeaders.set(headers, Response.LAST_MODIFIED,
             HttpDateFormat.toString(f.lastModified()));
         return;
       }
@@ -217,13 +220,15 @@ public class FileResponse {
     }
 
     // set headers
-    headers.set(Response.CONTENT_LENGTH, Long.valueOf(size).toString());
-    headers.set(Response.LAST_MODIFIED,
+    protocolHeaders.set(headers, Response.CONTENT_LENGTH,
+        Long.valueOf(size).toString());
+    protocolHeaders.set(headers, Response.LAST_MODIFIED,
         HttpDateFormat.toString(f.lastModified()));
 
     String mimeType = tika.detect(f);
 
-    headers.set(Response.CONTENT_TYPE, mimeType != null ? mimeType : "");
+    protocolHeaders.set(headers, Response.CONTENT_TYPE,
+        mimeType != null ? mimeType : "");
 
     // response code
     this.code = 200; // http OK
@@ -245,10 +250,10 @@ public class FileResponse {
       this.content = list2html(f.listFiles(), path, false);
 
     // set headers
-    headers.set(Response.CONTENT_LENGTH,
+    protocolHeaders.set(headers, Response.CONTENT_LENGTH,
         Integer.valueOf(this.content.length).toString());
-    headers.set(Response.CONTENT_TYPE, "text/html");
-    headers.set(Response.LAST_MODIFIED,
+    protocolHeaders.set(headers, Response.CONTENT_TYPE, "text/html");
+    protocolHeaders.set(headers, Response.LAST_MODIFIED,
         HttpDateFormat.toString(f.lastModified()));
 
     // response code
