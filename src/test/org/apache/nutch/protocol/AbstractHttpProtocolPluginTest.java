@@ -320,14 +320,14 @@ public abstract class AbstractHttpProtocolPluginTest {
     assertNull(md.get(Response.IP_ADDRESS)); // store.ip.address is off
     assertNotEquals("spoofed", md.get(Response.RESPONSE_HEADERS));
 
-    assertEquals("1", md.get("http.header." + Nutch.FETCH_STATUS_KEY));
-    assertEquals("6.6.6.6", md.get("http.header." + Response.IP_ADDRESS));
-    assertEquals("text/html", md.get("http.header.content-type"));
-    assertEquals("v", md.get("http.header.x-custom"));
+    assertEquals("1", md.get("protocol.header." + Nutch.FETCH_STATUS_KEY));
+    assertEquals("6.6.6.6", md.get("protocol.header." + Response.IP_ADDRESS));
+    assertEquals("text/html", md.get("protocol.header.content-type"));
+    assertEquals("v", md.get("protocol.header.x-custom"));
     // multi-valued headers: all values are kept, the first one is returned
     assertArrayEquals(new String[] { "a", "b" },
-        md.getValues("http.header.x-multi"));
-    assertEquals("a", md.get("http.header.x-multi"));
+        md.getValues("protocol.header.x-multi"));
+    assertEquals("a", md.get("protocol.header.x-multi"));
   }
 
   /**

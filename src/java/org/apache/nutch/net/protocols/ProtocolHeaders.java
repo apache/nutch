@@ -37,13 +37,13 @@ import org.apache.nutch.metadata.Metadata;
  * The header name is lower-cased (using {@link Locale#ROOT}), the same way as
  * StormCrawler does for its <code>protocol.md.prefix</code>. For example,
  * <code>Content-Type</code> and <code>CONTENT-TYPE</code> are both stored as
- * <code>http.header.content-type</code>, and a lookup using any spelling of the
- * case resolves to the same key. There is no error-tolerant matching of header
- * names: a misspelled name such as <code>Loction</code> is a different header
- * than <code>Location</code>, and <code>X-Content-Length</code> is a different
- * header than <code>Content-Length</code>. A name which is not a standard
- * header name, e.g. the internal <code>_ip_</code>, is stored under the prefix
- * as well, so a remote server cannot overwrite the internal key
+ * <code>protocol.header.content-type</code>, and a lookup using any spelling of
+ * the case resolves to the same key. There is no error-tolerant matching of
+ * header names: a misspelled name such as <code>Loction</code> is a different
+ * header than <code>Location</code>, and <code>X-Content-Length</code> is a
+ * different header than <code>Content-Length</code>. A name which is not a
+ * standard header name, e.g. the internal <code>_ip_</code>, is stored under
+ * the prefix as well, so a remote server cannot overwrite the internal key
  * <code>_ip_</code>.
  * <p>
  * Protocol implementations must write response headers, and components must
@@ -52,10 +52,10 @@ import org.apache.nutch.metadata.Metadata;
 public final class ProtocolHeaders {
 
   /** Configuration property holding the header key prefix */
-  public static final String PREFIX_PROPERTY = "http.header.prefix";
+  public static final String PREFIX_PROPERTY = "protocol.header.prefix";
 
   /** Default header key prefix */
-  public static final String DEFAULT_PREFIX = "http.header.";
+  public static final String DEFAULT_PREFIX = "protocol.header.";
 
   private final String prefix;
 

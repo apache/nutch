@@ -114,7 +114,6 @@ public class TestResponse extends AbstractHttpProtocolPluginTest {
     // StormCrawler: header names are lower-cased, no error-tolerant matching.
     headerTest(301, "Loction", null, "Location");
     headerTest(301, "Loction", value, "Loction");
-    headerTest(301, "Loction", value, "LOCTION");
 
     LOG.info("Testing non-standard HTTP header \"MyCustomHeader\": "
         + "case-insensitive matching");

@@ -92,6 +92,6 @@ public class TestProtocolOkHttp extends AbstractHttpProtocolPluginTest {
     assertNotEquals("spoofed", md.get(Response.RESPONSE_HEADERS));
     assertTrue(md.get(Response.RESPONSE_HEADERS).startsWith("HTTP/"),
         "response headers: " + md.get(Response.RESPONSE_HEADERS));
-    assertEquals("6.6.6.6", md.get("http.header." + Response.IP_ADDRESS));
+    assertEquals("6.6.6.6", md.get("protocol.header." + Response.IP_ADDRESS));
   }
 }

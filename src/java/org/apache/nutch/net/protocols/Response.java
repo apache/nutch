@@ -98,7 +98,7 @@ public interface Response extends HttpHeaders {
 
   /**
    * Get the value of a named response header.
-   * 
+   *
    * @param name
    *          plain name of the header (e.g. <code>Content-Type</code>), not the
    *          prefixed metadata key, see {@link ProtocolHeaders}
@@ -110,7 +110,7 @@ public interface Response extends HttpHeaders {
    * Get the response metadata. Response headers are stored under keys built by
    * {@link ProtocolHeaders}, metadata written by Nutch (e.g.
    * {@link #IP_ADDRESS}) under its own unprefixed keys.
-   * 
+   *
    * @return populated headers {@link org.apache.nutch.metadata.Metadata}
    */
   public Metadata getHeaders();

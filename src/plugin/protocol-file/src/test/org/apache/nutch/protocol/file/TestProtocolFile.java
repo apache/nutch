@@ -115,11 +115,11 @@ public class TestProtocolFile {
     Metadata md = output.getContent().getMetadata();
     for (String name : new String[] { Response.CONTENT_LENGTH,
         Response.LAST_MODIFIED, Response.CONTENT_TYPE }) {
-      assertNotNull(md.get("http.header." + name.toLowerCase(Locale.ROOT)),
+      assertNotNull(md.get("protocol.header." + name.toLowerCase(Locale.ROOT)),
           "missing prefixed header " + name);
       assertNull(md.get(name), "unprefixed header present: " + name);
     }
-    assertEquals(expectedMimeType, md.get("http.header.content-type"));
+    assertEquals(expectedMimeType, md.get("protocol.header.content-type"));
   }
 
 }

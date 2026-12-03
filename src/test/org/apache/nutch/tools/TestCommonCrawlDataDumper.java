@@ -233,8 +233,8 @@ public class TestCommonCrawlDataDumper {
   /**
    * Builds a Content record whose metadata has only the "date" response header.
    * The header is stored by {@link ProtocolHeaders} under the same key
-   * (<code>http.header.date</code>) which the dumper reads when it builds the
-   * entry name, regardless of the case of the header name.
+   * (<code>protocol.header.date</code>) which the dumper reads when it builds
+   * the entry name, regardless of the case of the header name.
    */
   private Content contentWithDate(String url, String date, byte[] body,
       Configuration conf) {

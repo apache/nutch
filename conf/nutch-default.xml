@@ -2347,7 +2347,7 @@
   <description>
     Comma-separated list of keys to be taken from content metadata of a URL and put as metadata in the parse data.
     Protocol response headers must be referenced with the prefix and the lower-cased
-    header name (see http.header.prefix), e.g. http.header.content-type.
+    header name (see protocol.header.prefix), e.g. protocol.header.content-type.
   </description>
 </property>
 
@@ -2427,8 +2427,8 @@
     * httpStatus - contains majorCode, minorCode, message
     * documentMeta, contentMeta, parseMeta - contain all the Metadata properties.
     each property value is always an array of Strings (so if you expect one value, use [0])
-    Protocol response headers are stored in contentMeta under the prefix (see http.header.prefix)
-    and the lower-cased header name, e.g. contentMeta['http.header.content-type'].
+    Protocol response headers are stored in contentMeta under the prefix (see protocol.header.prefix)
+    and the lower-cased header name, e.g. contentMeta['protocol.header.content-type'].
     * doc - contains all the NutchFields from the NutchDocument.
     each property value is always an array of Objects.
     Expressions are evaluated in a sandboxed JEXL engine (see also
@@ -2509,7 +2509,7 @@
   <description>
    Comma-separated list of keys to be taken from the content metadata to generate fields.
    Protocol response headers must be referenced with the prefix and the lower-cased
-   header name (see http.header.prefix), e.g. http.header.content-type.
+   header name (see protocol.header.prefix), e.g. protocol.header.content-type.
   </description>
 </property>
 
@@ -3145,26 +3145,30 @@
 </property>
 
 <property>
-  <name>http.header.prefix</name>
-  <value>http.header.</value>
+  <name>protocol.header.prefix</name>
+  <value>protocol.header.</value>
   <description>
     Prefix added to the names of protocol response headers when they are
-    stored in the content metadata. The header names are lower-cased, so
-    the header "Content-Type" is stored as "http.header.content-type",
-    "ETag" as "http.header.etag" and "Last-Modified" as
-    "http.header.last-modified". This is the same as StormCrawler's
-    protocol.md.prefix. Names are not matched error-tolerantly: a
-    misspelled header is a different header. All values of a repeated
-    header are kept; where a single value is needed, the first one is
-    used. Response headers are sent by remote servers and are untrusted;
-    the prefix keeps them apart from metadata keys written by Nutch and
-    its plugins, so that a server cannot override internal metadata by
-    sending a header of the same name. Configuration properties which refer to response headers
-    in the content metadata must use the prefix and the lower-cased
-    name, e.g. contentMeta['http.header.content-type']. These properties
-    are: index.content.md (plugin index-metadata), scoring.content.md
-    (plugin scoring-metadata) and index.jexl.filter (variable
-    contentMeta, plugin index-jexl-filter).
+    stored in the content metadata. It applies to the response headers of
+    all protocol plugins, e.g. HTTP; the file and ftp protocols provide
+    header fields such as Content-Type, Content-Length and Last-Modified.
+    The header names are lower-cased, so the header "Content-Type" is
+    stored as "protocol.header.content-type", "ETag" as
+    "protocol.header.etag" and "Last-Modified" as
+    "protocol.header.last-modified". This follows StormCrawler's
+    protocol.md.prefix approach (prefix plus lower-cased names). Names are
+    not matched error-tolerantly: a misspelled header is a different
+    header. All values of a repeated header are kept; where a single value
+    is needed, the first one is used. Response headers are sent by remote
+    servers and are untrusted; the prefix keeps them apart from metadata
+    keys written by Nutch and its plugins, so that a server cannot
+    override internal metadata by sending a header of the same name.
+    Configuration properties which refer to response headers in the
+    content metadata must use the prefix and the lower-cased name, e.g.
+    contentMeta['protocol.header.content-type']. These properties are:
+    index.content.md (plugin index-metadata), scoring.content.md (plugin
+    scoring-metadata) and index.jexl.filter (variable contentMeta, plugin
+    index-jexl-filter).
     Choose a distinctive prefix. An empty value stores headers without
     prefix, which is unsafe: remote servers can then overwrite internal
     metadata keys. It also does not exactly restore the behavior before

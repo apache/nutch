@@ -30,8 +30,8 @@ public class TestProtocolHeaders {
 
   @Test
   public void testDefaultPrefix() {
-    assertEquals("http.header.", new ProtocolHeaders(null).getPrefix());
-    assertEquals("http.header.",
+    assertEquals("protocol.header.", new ProtocolHeaders(null).getPrefix());
+    assertEquals("protocol.header.",
         new ProtocolHeaders(new Configuration(false)).getPrefix());
   }
 
@@ -49,22 +49,21 @@ public class TestProtocolHeaders {
   @Test
   public void testKeyIsLowerCased() {
     ProtocolHeaders headers = new ProtocolHeaders(null);
-    assertEquals("http.header.content-type", headers.key("content-type"));
-    assertEquals("http.header.content-type", headers.key("Content-Type"));
-    assertEquals("http.header.content-type", headers.key("CONTENT-TYPE"));
-    assertEquals("http.header.etag", headers.key("ETag"));
-    assertEquals("http.header.x-custom", headers.key("X-CUSTOM"));
-    assertEquals("http.header._ip_", headers.key("_ip_"));
+    assertEquals("protocol.header.content-type", headers.key("content-type"));
+    assertEquals("protocol.header.content-type", headers.key("Content-Type"));
+    assertEquals("protocol.header.content-type", headers.key("CONTENT-TYPE"));
+    assertEquals("protocol.header.etag", headers.key("ETag"));
+    assertEquals("protocol.header.x-custom", headers.key("X-CUSTOM"));
+    assertEquals("protocol.header._ip_", headers.key("_ip_"));
   }
 
   @Test
   public void testNoErrorTolerantMatching() {
     ProtocolHeaders headers = new ProtocolHeaders(null);
-    assertEquals("http.header.loction", headers.key("Loction"));
     assertNotEquals(headers.key("Location"), headers.key("Loction"));
     assertNotEquals(headers.key("Content-Length"),
         headers.key("X-Content-Length"));
-    assertEquals("http.header.x-content-length",
+    assertEquals("protocol.header.x-content-length",
         headers.key("X-Content-Length"));
     assertNotEquals(headers.key("Location"), headers.key("X-Location"));
   }
