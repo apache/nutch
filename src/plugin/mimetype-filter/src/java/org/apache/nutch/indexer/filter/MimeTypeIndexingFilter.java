@@ -42,6 +42,7 @@ import org.apache.nutch.indexer.IndexingException;
 import org.apache.nutch.indexer.IndexingFilter;
 import org.apache.nutch.indexer.NutchDocument;
 import org.apache.nutch.metadata.Metadata;
+import org.apache.nutch.net.protocols.ProtocolHeaders;
 import org.apache.nutch.net.protocols.Response;
 import org.apache.nutch.parse.Outlink;
 import org.apache.nutch.parse.Parse;
@@ -75,6 +76,8 @@ public class MimeTypeIndexingFilter implements IndexingFilter {
 
   private Configuration conf;
 
+  private ProtocolHeaders protocolHeaders = new ProtocolHeaders(null);
+
   private boolean acceptMode = true;
 
   @Override
@@ -90,7 +93,8 @@ public class MimeTypeIndexingFilter implements IndexingFilter {
     if (tcontentType != null) {
       contentType = tcontentType.toString();
     } else {
-      contentType = parse.getData().getMeta(Response.CONTENT_TYPE);
+      contentType = protocolHeaders.get(parse.getData().getContentMeta(),
+          Response.CONTENT_TYPE);
     }
 
     if (contentType == null) {
@@ -124,6 +128,7 @@ public class MimeTypeIndexingFilter implements IndexingFilter {
   @Override
   public void setConf(Configuration conf) {
     this.conf = conf;
+    this.protocolHeaders = new ProtocolHeaders(conf);
     MIME = new MimeUtil(conf);
 
     // load the file of the values
@@ -231,10 +236,11 @@ public class MimeTypeIndexingFilter implements IndexingFilter {
     BufferedReader in = new BufferedReader(
         new InputStreamReader(System.in, StandardCharsets.UTF_8));
     String line;
+    ProtocolHeaders headers = new ProtocolHeaders(conf);
 
     while ((line = in.readLine()) != null && !line.isEmpty()) {
       Metadata metadata = new Metadata();
-      metadata.set(Response.CONTENT_TYPE, line);
+      headers.set(metadata, Response.CONTENT_TYPE, line);
       ParseImpl parse = new ParseImpl("text",
           new ParseData(new ParseStatus(), "title", new Outlink[0], metadata));
 

@@ -41,6 +41,7 @@ import org.apache.nutch.metadata.Nutch;
 import org.apache.nutch.metrics.ErrorTracker;
 import org.apache.nutch.metrics.LatencyTracker;
 import org.apache.nutch.metrics.NutchMetrics;
+import org.apache.nutch.net.protocols.ProtocolHeaders;
 import org.apache.nutch.net.protocols.Response;
 import org.apache.nutch.protocol.Content;
 import org.apache.nutch.scoring.ScoringFilterException;
@@ -91,6 +92,7 @@ public class ParseSegment extends NutchTool implements Tool {
     private Text newKey = new Text();
     private ScoringFilters scfilters;
     private boolean skipTruncated;
+    private ProtocolHeaders protocolHeaders;
     private boolean deleteFailedParse;
     private LatencyTracker parseLatencyTracker;
     private ErrorTracker errorTracker;
@@ -100,6 +102,7 @@ public class ParseSegment extends NutchTool implements Tool {
       Configuration conf = context.getConfiguration();
       scfilters = new ScoringFilters(conf);
       skipTruncated = conf.getBoolean(SKIP_TRUNCATED, true);
+      protocolHeaders = new ProtocolHeaders(conf);
       deleteFailedParse = conf.getBoolean(DELETE_FAILED_PARSE, false);
       parseLatencyTracker = new LatencyTracker(
           NutchMetrics.GROUP_PARSER, NutchMetrics.PARSER_LATENCY);
@@ -144,7 +147,7 @@ public class ParseSegment extends NutchTool implements Tool {
         return;
       }
 
-      if (skipTruncated && isTruncated(content)) {
+      if (skipTruncated && isTruncated(content, protocolHeaders)) {
         LOG.debug("Skipping {} as content is truncated", key);
         return;
       }
@@ -234,13 +237,33 @@ public class ParseSegment extends NutchTool implements Tool {
   }
 
   /**
-   * Checks if the page's content is truncated.
+   * Checks if the page's content is truncated, using the default header key
+   * prefix.
    *
    * @param content the response {@link org.apache.nutch.protocol.Content}
    * @return If the page is truncated <code>true</code>. When it is not, or when
    *         it couldn't be determined, <code>false</code>.
+   * @deprecated use {@link #isTruncated(Content, ProtocolHeaders)} so that the
+   *             configured header prefix is respected
    */
+  @Deprecated
   public static boolean isTruncated(Content content) {
+    return isTruncated(content, new ProtocolHeaders(null));
+  }
+
+  /**
+   * Checks if the page's content is truncated.
+   *
+   * @param content
+   *          the response {@link org.apache.nutch.protocol.Content}
+   * @param protocolHeaders
+   *          naming policy used to look up the <code>Content-Length</code>
+   *          response header
+   * @return If the page is truncated <code>true</code>. When it is not, or when
+   *         it couldn't be determined, <code>false</code>.
+   */
+  public static boolean isTruncated(Content content,
+      ProtocolHeaders protocolHeaders) {
     byte[] contentBytes = content.getContent();
     if (contentBytes == null)
       return false;
@@ -260,7 +283,7 @@ public class ParseSegment extends NutchTool implements Tool {
       return false;
     }
 
-    String lengthStr = metadata.get(Response.CONTENT_LENGTH);
+    String lengthStr = protocolHeaders.get(metadata, Response.CONTENT_LENGTH);
     if (lengthStr != null)
       lengthStr = lengthStr.trim();
     if (StringUtil.isEmpty(lengthStr)) {

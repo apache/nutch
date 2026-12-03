@@ -30,6 +30,7 @@ import java.util.Locale;
 
 import org.apache.hadoop.conf.Configuration;
 import org.apache.nutch.metadata.Metadata;
+import org.apache.nutch.net.protocols.ProtocolHeaders;
 import org.apache.nutch.net.protocols.Response;
 import org.apache.nutch.protocol.Content;
 import org.slf4j.Logger;
@@ -154,8 +155,11 @@ public class EncodingDetector {
 
   private List<EncodingClue> clues;
 
+  private ProtocolHeaders protocolHeaders;
+
   public EncodingDetector(Configuration conf) {
     minConfidence = conf.getInt(MIN_CONFIDENCE_KEY, -1);
+    protocolHeaders = new ProtocolHeaders(conf);
     detector = new CharsetDetector();
     clues = new ArrayList<>();
   }
@@ -186,7 +190,8 @@ public class EncodingDetector {
 
     // add character encoding coming from HTTP response header
     addClue(
-        parseCharacterEncoding(content.getMetadata().get(Response.CONTENT_TYPE)),
+        parseCharacterEncoding(
+            protocolHeaders.get(content.getMetadata(), Response.CONTENT_TYPE)),
         "header");
   }
 

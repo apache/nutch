@@ -22,6 +22,7 @@ import org.slf4j.LoggerFactory;
 import org.apache.nutch.metadata.Metadata;
 
 import org.apache.nutch.net.protocols.HttpDateFormat;
+import org.apache.nutch.net.protocols.ProtocolHeaders;
 import org.apache.nutch.net.protocols.Response;
 
 import org.apache.nutch.parse.Parse;
@@ -124,7 +125,14 @@ public class MoreIndexingFilter implements IndexingFilter {
       CrawlDatum datum) {
     long time = -1;
 
-    String lastModified = data.getMeta(Metadata.LAST_MODIFIED);
+    // read the header from the content metadata only: parse metadata may
+    // contain names supplied by the document and must not override headers
+    String lastModified = protocolHeaders.get(data.getContentMeta(),
+        Metadata.LAST_MODIFIED);
+    if (lastModified == null) {
+      // NUTCH-2642: last-modified date provided by a parser (not prefixed)
+      lastModified = data.getParseMeta().get(Metadata.LAST_MODIFIED);
+    }
     if (lastModified != null) { // try parse last-modified
       time = getTime(lastModified, url); // use as time
                                          // store as Date
@@ -167,7 +175,8 @@ public class MoreIndexingFilter implements IndexingFilter {
 
   // Add Content-Length
   private NutchDocument addLength(NutchDocument doc, ParseData data) {
-    String contentLength = data.getMeta(Response.CONTENT_LENGTH);
+    String contentLength = protocolHeaders.get(data.getContentMeta(),
+        Response.CONTENT_LENGTH);
 
     if (contentLength != null) {
       // NUTCH-1010 ContentLength not trimmed
@@ -209,7 +218,8 @@ public class MoreIndexingFilter implements IndexingFilter {
     if (tcontentType != null) {
       contentType = tcontentType.toString();
     } else {
-      contentType = data.getMeta(Response.CONTENT_TYPE);
+      contentType = protocolHeaders.get(data.getContentMeta(),
+          Response.CONTENT_TYPE);
     }
 
     if (contentType == null) {
@@ -281,6 +291,8 @@ public class MoreIndexingFilter implements IndexingFilter {
   // Content-Disposition: inline; filename="foo.ppt"
   private Configuration conf;
 
+  private ProtocolHeaders protocolHeaders = new ProtocolHeaders(null);
+
   static Pattern[] patterns = { null, null };
 
   static {
@@ -294,7 +306,8 @@ public class MoreIndexingFilter implements IndexingFilter {
   }
 
   private NutchDocument resetTitle(NutchDocument doc, ParseData data) {
-    String contentDisposition = data.getMeta(Metadata.CONTENT_DISPOSITION);
+    String contentDisposition = protocolHeaders.get(data.getContentMeta(),
+        Metadata.CONTENT_DISPOSITION);
     if (contentDisposition == null || doc.getFieldValue("title") != null)
       return doc;
 
@@ -312,6 +325,7 @@ public class MoreIndexingFilter implements IndexingFilter {
   @Override
   public void setConf(Configuration conf) {
     this.conf = conf;
+    this.protocolHeaders = new ProtocolHeaders(conf);
     MIME = new MimeUtil(conf);
 
     if (conf.getBoolean("moreIndexingFilter.mapMimeTypes", false)) {

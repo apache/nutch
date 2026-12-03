@@ -41,9 +41,10 @@ import javax.net.ssl.TrustManager;
 import org.apache.hadoop.conf.Configuration;
 import org.apache.hadoop.io.Text;
 import org.apache.nutch.crawl.CrawlDatum;
+import org.apache.nutch.metadata.CaseInsensitiveMetadata;
 import org.apache.nutch.metadata.Metadata;
-import org.apache.nutch.metadata.SpellCheckedMetadata;
 import org.apache.nutch.net.protocols.HttpDateFormat;
+import org.apache.nutch.net.protocols.ProtocolHeaders;
 import org.apache.nutch.net.protocols.Response;
 import org.apache.nutch.protocol.ProtocolException;
 import org.apache.nutch.protocol.http.api.HttpBase;
@@ -59,7 +60,8 @@ public class HttpResponse implements Response {
   private String base;
   private byte[] content;
   private int code;
-  private Metadata headers = new SpellCheckedMetadata();
+  private Metadata headers = new CaseInsensitiveMetadata();
+  private final ProtocolHeaders protocolHeaders;
   // used for storing the http headers verbatim
   private StringBuffer httpHeaders;
 
@@ -73,6 +75,7 @@ public class HttpResponse implements Response {
   public HttpResponse(Http http, URL url, CrawlDatum datum)
       throws ProtocolException, IOException {
 
+    this.protocolHeaders = http.getProtocolHeaders();
     this.conf = http.getConf();
     this.http = http;
     this.url = url;
@@ -274,7 +277,7 @@ public class HttpResponse implements Response {
       } else {
         try {
           int contentLength = Integer.MAX_VALUE;
-          String contentLengthString = headers.get(Response.CONTENT_LENGTH);
+          String contentLengthString = getHeader(Response.CONTENT_LENGTH);
           if (contentLengthString != null) {
             try {
               contentLength = Integer.parseInt(contentLengthString.trim());
@@ -338,7 +341,7 @@ public class HttpResponse implements Response {
 
   @Override
   public String getHeader(String name) {
-    return headers.get(name);
+    return protocolHeaders.get(headers, name);
   }
 
   @Override
@@ -408,7 +411,7 @@ public class HttpResponse implements Response {
       valueStart++;
     }
     String value = line.substring(valueStart);
-    headers.set(key, value);
+    protocolHeaders.add(headers, key, value);
   }
 
   // Adds headers to our headers Metadata

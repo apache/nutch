@@ -21,6 +21,7 @@ import java.util.Locale;
 
 import org.apache.hadoop.conf.Configuration;
 import org.apache.nutch.metadata.Metadata;
+import org.apache.nutch.net.protocols.ProtocolHeaders;
 import org.apache.nutch.net.protocols.Response;
 import org.apache.nutch.protocol.Content;
 import org.junit.jupiter.api.Test;
@@ -52,7 +53,8 @@ public class TestEncodingDetector {
     assertEquals("windows-1252", encoding.toLowerCase(Locale.ROOT));
 
     metadata.clear();
-    metadata.set(Response.CONTENT_TYPE, "text/plain; charset=UTF-16");
+    new ProtocolHeaders(conf).set(metadata, Response.CONTENT_TYPE,
+        "text/plain; charset=UTF-16");
     content = new Content("http://www.example.com", "http://www.example.com/",
         contentInOctets, "text/plain", metadata, conf);
     detector = new EncodingDetector(conf);
@@ -72,7 +74,8 @@ public class TestEncodingDetector {
     // enable autodetection
     conf.setInt(EncodingDetector.MIN_CONFIDENCE_KEY, 50);
     metadata.clear();
-    metadata.set(Response.CONTENT_TYPE, "text/plain; charset=UTF-16");
+    new ProtocolHeaders(conf).set(metadata, Response.CONTENT_TYPE,
+        "text/plain; charset=UTF-16");
     content = new Content("http://www.example.com", "http://www.example.com/",
         contentInOctets, "text/plain", metadata, conf);
     detector = new EncodingDetector(conf);
@@ -80,6 +83,35 @@ public class TestEncodingDetector {
     detector.addClue("utf-32", "sniffed");
     encoding = detector.guessEncoding(content, "windows-1252");
     assertEquals("utf-8", encoding.toLowerCase(Locale.ROOT));
+  }
+
+  /**
+   * With a custom header prefix, the charset is taken from the prefixed
+   * (lower-cased) Content-Type header.
+   */
+  @Test
+  public void testCustomHeaderPrefix() {
+    Configuration customConf = new Configuration(conf);
+    customConf.setInt(EncodingDetector.MIN_CONFIDENCE_KEY, -1);
+    customConf.set(ProtocolHeaders.PREFIX_PROPERTY, "remote.");
+
+    Metadata metadata = new Metadata();
+    metadata.set("remote.content-type", "text/plain; charset=UTF-16");
+    Content content = new Content("http://www.example.com",
+        "http://www.example.com/", contentInOctets, "text/plain", metadata,
+        customConf);
+    EncodingDetector detector = new EncodingDetector(customConf);
+    detector.autoDetectClues(content, true);
+    assertEquals("utf-16", detector.guessEncoding(content, "windows-1252")
+        .toLowerCase(Locale.ROOT));
+
+    // the header is not found if the default prefix is configured
+    Configuration defaultConf = new Configuration(customConf);
+    defaultConf.unset(ProtocolHeaders.PREFIX_PROPERTY);
+    detector = new EncodingDetector(defaultConf);
+    detector.autoDetectClues(content, true);
+    assertEquals("windows-1252", detector.guessEncoding(content, "windows-1252")
+        .toLowerCase(Locale.ROOT));
   }
 
 }

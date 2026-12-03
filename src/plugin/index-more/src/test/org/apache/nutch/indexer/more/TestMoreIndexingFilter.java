@@ -26,6 +26,7 @@ import org.apache.nutch.crawl.Inlinks;
 import org.apache.nutch.indexer.IndexingException;
 import org.apache.nutch.indexer.NutchDocument;
 import org.apache.nutch.metadata.Metadata;
+import org.apache.nutch.net.protocols.ProtocolHeaders;
 import org.apache.nutch.net.protocols.Response;
 import org.apache.nutch.parse.Outlink;
 import org.apache.nutch.parse.ParseData;
@@ -82,7 +83,8 @@ public class TestMoreIndexingFilter {
     Configuration conf = NutchConfiguration.create();
 
     Metadata metadata = new Metadata();
-    metadata.add(Response.CONTENT_DISPOSITION, "filename=filename.ext");
+    new ProtocolHeaders(conf).add(metadata, Response.CONTENT_DISPOSITION,
+        "filename=filename.ext");
     MoreIndexingFilter filter = new MoreIndexingFilter();
     filter.setConf(conf);
 
@@ -114,7 +116,7 @@ public class TestMoreIndexingFilter {
   private void assertContentType(Configuration conf, String source,
       String expected) throws IndexingException {
     Metadata metadata = new Metadata();
-    metadata.add(Response.CONTENT_TYPE, source);
+    new ProtocolHeaders(conf).add(metadata, Response.CONTENT_TYPE, source);
     MoreIndexingFilter filter = new MoreIndexingFilter();
     filter.setConf(conf);
     NutchDocument doc = filter.filter(new NutchDocument(), new ParseImpl(
@@ -156,10 +158,66 @@ public class TestMoreIndexingFilter {
     Date lastModifiedDate = new Date(
         (dateEpocheSeconds - 7 * 24 * 60 * 60) * 1000);
     String lastModifiedDateStr = DateTimeFormatter.ISO_INSTANT.format(lastModifiedDate.toInstant());
-    parseImpl.getData().getParseMeta().set(Metadata.LAST_MODIFIED, lastModifiedDateStr);
+    // NUTCH-2642: last-modified provided by a parser in the parse metadata
+    parseImpl.getData().getParseMeta().set(Metadata.LAST_MODIFIED,
+        lastModifiedDateStr);
     doc = filter.filter(doc, parseImpl, url, fetchDatum, new Inlinks());
 
     assertEquals(lastModifiedDate, doc.getFieldValue("lastModified"),
         "last-modified date not extracted");
+  }
+
+  @Test
+  public void testLastModifiedHeader() throws IndexingException {
+    Configuration conf = NutchConfiguration.create();
+    ProtocolHeaders headers = new ProtocolHeaders(conf);
+    MoreIndexingFilter filter = new MoreIndexingFilter();
+    filter.setConf(conf);
+
+    Metadata contentMeta = new Metadata();
+    headers.set(contentMeta, Metadata.LAST_MODIFIED,
+        "Tue, 25 Sep 2018 10:59:00 GMT");
+    ParseImpl parseImpl = new ParseImpl("text",
+        new ParseData(new ParseStatus(), "title", new Outlink[0], contentMeta));
+    NutchDocument doc = filter.filter(new NutchDocument(), parseImpl,
+        new Text("http://www.example.com/"), new CrawlDatum(), new Inlinks());
+    assertEquals(new Date(1537873140000L), doc.getFieldValue("lastModified"),
+        "last-modified header not extracted");
+  }
+
+  /**
+   * Parse metadata (which may contain names supplied by the document) must not
+   * override the protocol response headers in the content metadata.
+   */
+  @Test
+  public void testParseMetaDoesNotOverrideHeaders() throws IndexingException {
+    Configuration conf = NutchConfiguration.create();
+    ProtocolHeaders headers = new ProtocolHeaders(conf);
+    MoreIndexingFilter filter = new MoreIndexingFilter();
+    filter.setConf(conf);
+
+    Metadata contentMeta = new Metadata();
+    headers.set(contentMeta, Response.CONTENT_TYPE, "text/html");
+    headers.set(contentMeta, Response.CONTENT_LENGTH, "123");
+    headers.set(contentMeta, Metadata.LAST_MODIFIED,
+        "Tue, 25 Sep 2018 10:59:00 GMT");
+    headers.set(contentMeta, Metadata.CONTENT_DISPOSITION, "filename=real.ext");
+    ParseData parseData = new ParseData(new ParseStatus(), "", new Outlink[0],
+        contentMeta);
+    Metadata parseMeta = parseData.getParseMeta();
+    parseMeta.set(headers.key(Response.CONTENT_TYPE), "application/pdf");
+    parseMeta.set(headers.key(Response.CONTENT_LENGTH), "999");
+    parseMeta.set(headers.key(Metadata.LAST_MODIFIED),
+        "Mon, 01 Jan 2001 00:00:00 GMT");
+    parseMeta.set(headers.key(Metadata.CONTENT_DISPOSITION),
+        "filename=spoofed.ext");
+
+    NutchDocument doc = filter.filter(new NutchDocument(),
+        new ParseImpl("text", parseData), new Text("http://www.example.com/"),
+        new CrawlDatum(), new Inlinks());
+    assertEquals("text/html", doc.getFieldValue("type"));
+    assertEquals("123", doc.getFieldValue("contentLength"));
+    assertEquals(new Date(1537873140000L), doc.getFieldValue("lastModified"));
+    assertEquals("real.ext", doc.getFieldValue("title"));
   }
 }

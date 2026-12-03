@@ -24,6 +24,7 @@ import org.apache.nutch.indexer.NutchDocument;
 import org.apache.hadoop.io.Text;
 import org.apache.nutch.parse.Parse;
 import org.apache.nutch.metadata.Metadata;
+import org.apache.nutch.net.protocols.ProtocolHeaders;
 import org.apache.nutch.net.protocols.Response;
 
 import java.util.HashSet;
@@ -48,6 +49,8 @@ import org.apache.hadoop.conf.Configuration;
 public class LanguageIndexingFilter implements IndexingFilter {
 
   private Configuration conf;
+
+  private ProtocolHeaders protocolHeaders = new ProtocolHeaders(null);
   private Set<String> indexLangs;
 
   /**
@@ -67,7 +70,8 @@ public class LanguageIndexingFilter implements IndexingFilter {
 
     // check if HTTP-header tels us the language
     if (lang == null) {
-      lang = parse.getData().getContentMeta().get(Response.CONTENT_LANGUAGE);
+      lang = protocolHeaders.get(parse.getData().getContentMeta(),
+          Response.CONTENT_LANGUAGE);
     }
 
     if (lang == null || lang.length() == 0) {
@@ -86,6 +90,7 @@ public class LanguageIndexingFilter implements IndexingFilter {
   @Override
   public void setConf(Configuration conf) {
     this.conf = conf;
+    this.protocolHeaders = new ProtocolHeaders(conf);
     indexLangs = new HashSet<>(conf.getStringCollection("lang.index.languages"));
   }
 

@@ -17,11 +17,15 @@
 package org.apache.nutch.protocol.file;
 
 // Hadoop imports
+import java.util.Locale;
+
 import org.apache.hadoop.conf.Configuration;
 import org.apache.hadoop.io.Text;
 
 // Nutch imports
 import org.apache.nutch.crawl.CrawlDatum;
+import org.apache.nutch.metadata.Metadata;
+import org.apache.nutch.net.protocols.ProtocolHeaders;
 import org.apache.nutch.net.protocols.Response;
 import org.apache.nutch.protocol.Protocol;
 import org.apache.nutch.protocol.ProtocolException;
@@ -34,6 +38,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
  * @version $Revision$
@@ -91,9 +96,30 @@ public class TestProtocolFile {
     assertNotNull(output.getContent().getContentType());
     assertEquals(expectedMimeType, output.getContent().getContentType());
     assertNotNull(output.getContent().getMetadata());
-    assertEquals(expectedMimeType, output.getContent().getMetadata()
-        .get(Response.CONTENT_TYPE));
+    assertEquals(expectedMimeType, new ProtocolHeaders(conf)
+        .get(output.getContent().getMetadata(), Response.CONTENT_TYPE));
 
+  }
+
+  /**
+   * Header-like fields must be stored under the protocol header prefix
+   * (NUTCH-3253), never under the plain header names.
+   */
+  @Test
+  public void testHeadersStoredUnderPrefix() throws ProtocolException {
+    String urlString = "file:" + sampleDir + fileSeparator + testTextFiles[0];
+    Protocol protocol = new ProtocolFactory(conf).getProtocol(urlString);
+    ProtocolOutput output = protocol.getProtocolOutput(new Text(urlString),
+        datum);
+    assertNotNull(output.getContent());
+    Metadata md = output.getContent().getMetadata();
+    for (String name : new String[] { Response.CONTENT_LENGTH,
+        Response.LAST_MODIFIED, Response.CONTENT_TYPE }) {
+      assertNotNull(md.get("protocol.header." + name.toLowerCase(Locale.ROOT)),
+          "missing prefixed header " + name);
+      assertNull(md.get(name), "unprefixed header present: " + name);
+    }
+    assertEquals(expectedMimeType, md.get("protocol.header.content-type"));
   }
 
 }

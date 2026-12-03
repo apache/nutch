@@ -27,6 +27,7 @@ import org.apache.hadoop.conf.Configuration;
 import org.apache.hadoop.io.Text;
 import org.apache.nutch.crawl.CrawlDatum;
 import org.apache.nutch.metadata.Nutch;
+import org.apache.nutch.net.protocols.ProtocolHeaders;
 import org.apache.nutch.net.protocols.Response;
 import org.apache.nutch.protocol.Content;
 import org.apache.nutch.protocol.Protocol;
@@ -80,6 +81,8 @@ public class Ftp implements Protocol {
   FTPFileEntryParser parser = null;
 
   private Configuration conf;
+
+  private ProtocolHeaders protocolHeaders = new ProtocolHeaders(null);
 
   private FtpRobotRulesParser robots = null;
 
@@ -157,7 +160,8 @@ public class Ftp implements Protocol {
 
 
         if (code == 200) { // got a good response
-          return new ProtocolOutput(response.toContent()); // return it
+          // return it
+          return new ProtocolOutput(response.toContent(), protocolHeaders);
 
         } else if (code >= 300 && code < 400) { // handle redirect
           if (redirects == MAX_REDIRECTS)
@@ -260,10 +264,10 @@ public class Ftp implements Protocol {
         new CrawlDatum()).getContent();
 
     System.err.println("Content-Type: " + content.getContentType());
-    System.err.println("Content-Length: "
-        + content.getMetadata().get(Response.CONTENT_LENGTH));
-    System.err.println("Last-Modified: "
-        + content.getMetadata().get(Response.LAST_MODIFIED));
+    System.err.println("Content-Length: " + ftp.getProtocolHeaders()
+        .get(content.getMetadata(), Response.CONTENT_LENGTH));
+    System.err.println("Last-Modified: " + ftp.getProtocolHeaders()
+        .get(content.getMetadata(), Response.LAST_MODIFIED));
     if (dumpContent) {
       System.out.print(new String(content.getContent(), StandardCharset.UTF_8));
     }
@@ -277,6 +281,7 @@ public class Ftp implements Protocol {
   @Override
   public void setConf(Configuration conf) {
     this.conf = conf;
+    this.protocolHeaders = new ProtocolHeaders(conf);
     this.maxContentLength = conf.getInt("ftp.content.limit", 1024 * 1024);
     this.timeout = conf.getInt("ftp.timeout", 10000);
     this.userName = conf.get("ftp.username", "anonymous");
@@ -285,6 +290,14 @@ public class Ftp implements Protocol {
     this.keepConnection = conf.getBoolean("ftp.keep.connection", false);
     this.followTalk = conf.getBoolean("ftp.follow.talk", false);
     this.robots.setConf(conf);
+  }
+
+  /**
+   * @return the {@link ProtocolHeaders} naming policy used to store response
+   *         header fields in the content metadata
+   */
+  public ProtocolHeaders getProtocolHeaders() {
+    return protocolHeaders;
   }
 
   /**
