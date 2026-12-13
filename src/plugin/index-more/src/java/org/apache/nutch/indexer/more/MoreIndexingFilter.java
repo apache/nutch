@@ -333,12 +333,12 @@ public class MoreIndexingFilter implements IndexingFilter {
   /**
    * Read the date styles from the configuration resource
    * <code>date-styles.txt</code>. The resource is read through the
-   * configuration's class loader, so that it is also found if its path
-   * contains characters which are URL-encoded (eg. spaces) or if it is
-   * contained in a jar file (eg. the job file when running on Hadoop).
+   * configuration's class loader, so that it is also found if its path contains
+   * characters which are URL-encoded (eg. spaces) or if it is contained in a
+   * jar file (eg. the job file when running on Hadoop).
    *
-   * @return the date styles, or the default date styles if the resource is
-   *         not found or cannot be read
+   * @return the date styles, or the default date styles if the resource is not
+   *         found or cannot be read
    */
   private String[] readDateStyles() {
     Reader dateStylesReader = conf.getConfResourceAsReader(DATE_STYLES_FILE);

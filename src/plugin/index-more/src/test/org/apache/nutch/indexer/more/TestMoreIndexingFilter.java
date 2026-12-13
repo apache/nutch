@@ -197,19 +197,18 @@ public class TestMoreIndexingFilter {
     };
     try {
       conf.setClassLoader(loader);
-      assertTrue(conf.getResource("date-styles.txt").toString()
-          .contains("%20"), "resource URL should contain an encoded space");
+      assertTrue(conf.getResource("date-styles.txt").toString().contains("%20"),
+          "resource URL should contain an encoded space");
 
       MoreIndexingFilter filter = new MoreIndexingFilter();
       filter.setConf(conf);
 
       Metadata metadata = new Metadata();
       metadata.set(Metadata.LAST_MODIFIED, "2018~09~18 17:59:00 +0000");
-      ParseImpl parseImpl = new ParseImpl("text", new ParseData(
-          new ParseStatus(), "title", new Outlink[0], metadata));
+      ParseImpl parseImpl = new ParseImpl("text",
+          new ParseData(new ParseStatus(), "title", new Outlink[0], metadata));
       NutchDocument doc = filter.filter(new NutchDocument(), parseImpl,
-          new Text("http://www.example.com/"), new CrawlDatum(),
-          new Inlinks());
+          new Text("http://www.example.com/"), new CrawlDatum(), new Inlinks());
 
       // 2018-09-18T17:59:00+0000
       assertEquals(new Date(1537293540L * 1000),
