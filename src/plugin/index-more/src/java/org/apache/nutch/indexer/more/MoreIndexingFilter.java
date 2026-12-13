@@ -54,12 +54,9 @@ import java.util.regex.PatternSyntaxException;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.time.DateUtils;
 
-import java.io.File;
-import java.net.URL;
+import java.io.Reader;
 import java.util.List;
 import java.util.ArrayList;
-import org.apache.commons.io.FileUtils;
-import java.nio.charset.StandardCharsets;
 
 /**
  * Add (or reset) a few metaData properties as respective fields (if they are
@@ -88,6 +85,9 @@ public class MoreIndexingFilter implements IndexingFilter {
   private HashMap<String, String> mimeMap = null;
   private boolean mapMimes = false;
   private String mapFieldName;
+
+  /** Configuration resource listing the date styles used to parse dates. */
+  private static final String DATE_STYLES_FILE = "date-styles.txt";
 
   /** Date-styles used to parse date. */
   private String[] defaultDateStyles = new String[] {
@@ -327,27 +327,40 @@ public class MoreIndexingFilter implements IndexingFilter {
       }
     }
 
-    URL dateStylesResource = conf.getResource("date-styles.txt");
-    if (dateStylesResource == null) {
-      dateStyles = defaultDateStyles;
-      LOG.warn("Can't find resource: date-styles.txt - Defaults will be used.");
-    } else {
-      try {
-        List<String> usedLines = new ArrayList<String>();
-        for (String dateStyle: FileUtils.readLines(new File(dateStylesResource.getFile()),
-            StandardCharsets.US_ASCII)) {
-          if (StringUtils.isBlank(dateStyle) || dateStyle.startsWith("#")) {
-            continue;
-          }
+    dateStyles = readDateStyles();
+  }
 
-          usedLines.add(StringUtils.trim(dateStyle));
+  /**
+   * Read the date styles from the configuration resource
+   * <code>date-styles.txt</code>. The resource is read through the
+   * configuration's class loader, so that it is also found if its path
+   * contains characters which are URL-encoded (eg. spaces) or if it is
+   * contained in a jar file (eg. the job file when running on Hadoop).
+   *
+   * @return the date styles, or the default date styles if the resource is
+   *         not found or cannot be read
+   */
+  private String[] readDateStyles() {
+    Reader dateStylesReader = conf.getConfResourceAsReader(DATE_STYLES_FILE);
+    if (dateStylesReader == null) {
+      LOG.warn("Can't find resource: {} - Defaults will be used.",
+          DATE_STYLES_FILE);
+      return defaultDateStyles;
+    }
+    try (BufferedReader reader = new BufferedReader(dateStylesReader)) {
+      List<String> usedLines = new ArrayList<String>();
+      String dateStyle;
+      while ((dateStyle = reader.readLine()) != null) {
+        if (StringUtils.isBlank(dateStyle) || dateStyle.startsWith("#")) {
+          continue;
         }
-
-        dateStyles = new String[usedLines.size()];
-        usedLines.toArray(dateStyles);
-      } catch (IOException e) {
-        LOG.error("Failed to load resource: date-styles.txt", e);
+        usedLines.add(StringUtils.trim(dateStyle));
       }
+      return usedLines.toArray(new String[0]);
+    } catch (IOException e) {
+      LOG.error("Failed to load resource: {} - Defaults will be used.",
+          DATE_STYLES_FILE, e);
+      return defaultDateStyles;
     }
   }
 

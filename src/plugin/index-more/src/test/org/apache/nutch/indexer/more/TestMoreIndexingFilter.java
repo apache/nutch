@@ -16,6 +16,12 @@
  */
 package org.apache.nutch.indexer.more;
 
+import java.io.IOException;
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.format.DateTimeFormatter;
 import java.util.Date;
 
@@ -33,6 +39,7 @@ import org.apache.nutch.parse.ParseImpl;
 import org.apache.nutch.parse.ParseStatus;
 import org.apache.nutch.util.NutchConfiguration;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -161,5 +168,55 @@ public class TestMoreIndexingFilter {
 
     assertEquals(lastModifiedDate, doc.getFieldValue("lastModified"),
         "last-modified date not extracted");
+  }
+
+  /**
+   * The date styles file must be loaded even if its path contains characters
+   * which are URL-encoded in a resource URL, eg. a space.
+   */
+  @Test
+  public void testDateStylesInPathWithSpace(@TempDir Path tempDir)
+      throws IOException, IndexingException {
+    Path confDir = Files.createDirectories(tempDir.resolve("conf dir"));
+    // a date style which is neither in the default date styles nor in
+    // conf/date-styles.txt
+    Files.write(confDir.resolve("date-styles.txt"),
+        "# custom date style\nyyyy~MM~dd HH:mm:ss Z\n"
+            .getBytes(StandardCharsets.US_ASCII));
+
+    Configuration conf = NutchConfiguration.create();
+    ClassLoader parent = conf.getClassLoader();
+    // look up resources in confDir first
+    URLClassLoader loader = new URLClassLoader(
+        new URL[] { confDir.toUri().toURL() }, parent) {
+      @Override
+      public URL getResource(String name) {
+        URL url = findResource(name);
+        return url != null ? url : super.getResource(name);
+      }
+    };
+    try {
+      conf.setClassLoader(loader);
+      assertTrue(conf.getResource("date-styles.txt").toString()
+          .contains("%20"), "resource URL should contain an encoded space");
+
+      MoreIndexingFilter filter = new MoreIndexingFilter();
+      filter.setConf(conf);
+
+      Metadata metadata = new Metadata();
+      metadata.set(Metadata.LAST_MODIFIED, "2018~09~18 17:59:00 +0000");
+      ParseImpl parseImpl = new ParseImpl("text", new ParseData(
+          new ParseStatus(), "title", new Outlink[0], metadata));
+      NutchDocument doc = filter.filter(new NutchDocument(), parseImpl,
+          new Text("http://www.example.com/"), new CrawlDatum(),
+          new Inlinks());
+
+      // 2018-09-18T17:59:00+0000
+      assertEquals(new Date(1537293540L * 1000),
+          doc.getFieldValue("lastModified"),
+          "last-modified date not parsed with custom date style");
+    } finally {
+      loader.close();
+    }
   }
 }
