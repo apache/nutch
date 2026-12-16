@@ -45,6 +45,7 @@ import org.apache.hadoop.mapreduce.lib.output.TextOutputFormat;
 import org.apache.hadoop.util.Tool;
 import org.apache.hadoop.util.ToolRunner;
 import org.apache.nutch.crawl.CrawlDatum;
+import org.apache.nutch.plugin.PluginRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -191,6 +192,9 @@ public class CrawlCompletionStats extends Configured implements Tool {
     @Override
     public void setup(Context context) {
       mode = context.getConfiguration().getInt("domain.statistics.mode", MODE_DOMAIN);
+      // initialize plugins to register URL stream handlers to support
+      // custom protocol implementations (e.g. smb://)
+      PluginRepository.get(context.getConfiguration());
     }
 
     @Override
