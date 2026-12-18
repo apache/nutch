@@ -278,8 +278,8 @@ public class TestURLUtil {
 
   // from RFC3986 section 5.4.1
   private static String baseString = "http://a/b/c/d;p?q";
-  private static String[][] targets = new String[][] {
-      // unknown protocol {"g:h" , "g:h"},
+  private static String[][] targets = { //
+      // { "g:h" , "..."}, // throws MalformedURLException: unknown protocol: g
       { "g", "http://a/b/c/g" }, { "./g", "http://a/b/c/g" },
       { "g/", "http://a/b/c/g/" }, { "/g", "http://a/g" },
       { "//g", "http://g" }, { "?y", "http://a/b/c/d;p?y" },
@@ -290,7 +290,7 @@ public class TestURLUtil {
       { ".", "http://a/b/c/" }, { "./", "http://a/b/c/" },
       { "..", "http://a/b/" }, { "../", "http://a/b/" },
       { "../g", "http://a/b/g" }, { "../..", "http://a/" },
-      { "../../", "http://a/" }, { "../../g", "http://a/g" } };
+      { "../../", "http://a/" }, { "../../g", "http://a/g" }};
 
   @Test
   public void testResolveURL() throws Exception {
@@ -309,6 +309,31 @@ public class TestURLUtil {
     for (int i = 0; i < targets.length; i++) {
       URL u = URLUtil.resolveURL(base, targets[i][0]);
       assertEquals(targets[i][1], targets[i][1], u.toString());
+    }
+  }
+
+  @Test
+  public void testResolveURLBaseWithColon() throws Exception {
+    // NUTCH-3256 last path element in base containing a colon
+    String[] baseWithColon = { //
+        "https://wiki.example.org/wiki/Special:NewPages", //
+        "https://wiki.example.org/wiki/User_talk:foo" //
+    };
+    for (String base : baseWithColon) {
+      URL u = URLUtil.resolveURL(new URL(base), "?p=q");
+      assertEquals(base + "?p=q", u.toString());
+      // absolute target ref
+      u = URLUtil.resolveURL(new URL(base), "https://example.org/");
+      assertEquals("https://example.org/", u.toString());
+      /*
+       * throws if the target ref is a valid URI, but the protocol is
+       * unsupported for URLs
+       */
+      assertThrows(MalformedURLException.class,
+          () -> URLUtil.resolveURL(new URL(base), "User:bar"));
+      u = URLUtil.resolveURL(new URL(base), "User_talk:bar");
+      /* succeeds if the part before the colon is not a valid protocol scheme */
+      assertEquals("https://wiki.example.org/wiki/User_talk:bar", u.toString());
     }
   }
 
