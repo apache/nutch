@@ -42,31 +42,36 @@ public class URLUtil {
       IDNA.NONTRANSITIONAL_TO_ASCII | IDNA.NONTRANSITIONAL_TO_UNICODE);
 
   /**
-   * Resolve relative URL-s and fix a java.net.URL error in handling of URLs
-   * with pure query targets.
+   * Resolve relative URLs as modern web browsers do, a replacement for
+   * {@link URL#URL(URL, String)}.
+   *
+   * The method fix an error of the {@link URL} class when resolving relative
+   * links which consist only of the query part (e.g., <code>?query=foo</code>).
    *
    * @param base
-   *          base url
+   *          base URL
    * @param target
-   *          target url (may be relative)
-   * @return resolved absolute url.
-   * @throws MalformedURLException if the input base URL is malformed
+   *          target URL string (can be relative)
+   * @return resolved absolute URL.
+   * @throws MalformedURLException
+   *           if the input target URL string is malformed
    */
   public static URL resolveURL(URL base, String target)
       throws MalformedURLException {
     target = target.trim();
 
-    // handle the case that there is a target that is a pure query,
-    // for example
-    // http://careers3.accenture.com/Careers/ASPX/Search.aspx?co=0&sk=0
-    // It has urls in the page of the form href="?co=0&sk=0&pg=1", and by
-    // default
-    // URL constructs the base+target combo as
-    // http://careers3.accenture.com/Careers/ASPX/?co=0&sk=0&pg=1, incorrectly
-    // dropping the Search.aspx target
-    //
-    // Browsers handle these just fine, they must have an exception similar to
-    // this
+    /*
+     * Handle the case that there is a target that is a pure query, for example
+     *
+     * http://careers3.accenture.com/Careers/ASPX/Search.aspx?co=0&sk=0
+     *
+     * It has URLs in the page of the form href="?co=0&sk=0&pg=1", and by
+     * default URL constructs the base+target combo as
+     * http://careers3.accenture.com/Careers/ASPX/?co=0&sk=0&pg=1, incorrectly
+     * dropping the Search.aspx target.
+     *
+     * Browsers handle these just fine.
+     */
     if (target.startsWith("?")) {
       return fixPureQueryTargets(base, target);
     }
@@ -87,8 +92,9 @@ public class URLUtil {
       baseRightMost = basePath.substring(baseRightMostIdx + 1);
     }
 
-    if (target.startsWith("?"))
-      target = baseRightMost + target;
+    if (target.startsWith("?")) {
+      target = "./" + baseRightMost + target;
+    }
 
     return new URL(base, target);
   }
