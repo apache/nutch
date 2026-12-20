@@ -179,7 +179,7 @@ public class CrawlDbReader extends AbstractChecker implements Closeable {
       public synchronized void write(Text key, CrawlDatum value)
           throws IOException {
         out.writeByte('"');
-        out.write(key.getBytes());
+        out.write(key.getBytes(), 0, key.getLength());
         out.writeByte('"');
         out.writeByte(',');
         out.write(Integer.toString(value.getStatus()).getBytes(UTF_8));
@@ -361,7 +361,9 @@ public class CrawlDbReader extends AbstractChecker implements Closeable {
         } else if (obj instanceof org.apache.hadoop.io.DoubleWritable) {
           jgen.writeNumber(((org.apache.hadoop.io.DoubleWritable) obj).get());
         } else if (obj instanceof org.apache.hadoop.io.BytesWritable) {
-          jgen.writeBinary(((org.apache.hadoop.io.BytesWritable) obj).getBytes());
+          jgen.writeBinary(
+              ((org.apache.hadoop.io.BytesWritable) obj).getBytes(), 0,
+              ((org.apache.hadoop.io.BytesWritable) obj).getLength());
         } else {
           jgen.writeString(obj.toString());
         }
@@ -485,8 +487,9 @@ public class CrawlDbReader extends AbstractChecker implements Closeable {
           Writable value = nvalue.get();
           if (value instanceof BytesWritable) {
             byte[] bytes = ((BytesWritable) value).getBytes();
+            int bytesLength = ((BytesWritable) value).getLength();
             MergingDigest tdig = MergingDigest
-                .fromBytes(ByteBuffer.wrap(bytes));
+                .fromBytes(ByteBuffer.wrap(bytes, 0, bytesLength));
             if (tdigest == null) {
               tdigest = tdig;
             } else {
@@ -672,10 +675,12 @@ public class CrawlDbReader extends AbstractChecker implements Closeable {
         } else if (k.equals("scd")) {
           MergingDigest tdigest = null;
           MergingDigest tdig = MergingDigest.fromBytes(
-              ByteBuffer.wrap(((BytesWritable) value.get()).getBytes()));
+              ByteBuffer.wrap(((BytesWritable) value.get()).getBytes(), 0,
+                  ((BytesWritable) value.get()).getLength()));
           if (val instanceof BytesWritable) {
             tdigest = MergingDigest
-                .fromBytes(ByteBuffer.wrap(((BytesWritable) val).getBytes()));
+                .fromBytes(ByteBuffer.wrap(((BytesWritable) val).getBytes(), 0,
+                    ((BytesWritable) value.get()).getLength()));
             tdigest.add(tdig);
           } else {
             tdigest = tdig;
@@ -748,6 +753,7 @@ public class CrawlDbReader extends AbstractChecker implements Closeable {
       long value = 0;
       double fvalue = 0.0;
       byte[] bytesValue = null;
+      int bytesLength = 0;
       Writable val = entry.getValue();
       if (val instanceof LongWritable) {
         value = ((LongWritable) val).get();
@@ -755,6 +761,7 @@ public class CrawlDbReader extends AbstractChecker implements Closeable {
         fvalue = ((FloatWritable) val).get();
       } else if (val instanceof BytesWritable) {
         bytesValue = ((BytesWritable) val).getBytes();
+        bytesLength =  ((BytesWritable) val).getLength();
       }
       if (k.equals("scn")) {
         LOG.info("min score:\t{}", fvalue);
@@ -790,7 +797,7 @@ public class CrawlDbReader extends AbstractChecker implements Closeable {
               CrawlDatum.getStatusName((byte) code), val);
       } else if (k.equals("scd")) {
         MergingDigest tdigest = MergingDigest
-            .fromBytes(ByteBuffer.wrap(bytesValue));
+            .fromBytes(ByteBuffer.wrap(bytesValue, 0, bytesLength));
         for (double q : quantiles) {
           LOG.info("score quantile {}:\t{}", q, tdigest.quantile(q));
         }
