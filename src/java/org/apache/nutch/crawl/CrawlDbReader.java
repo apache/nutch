@@ -446,7 +446,7 @@ public class CrawlDbReader extends AbstractChecker implements Closeable {
         context.write(key, new NutchWritable(new LongWritable(sum)));
       } else if (k.equals("sc")) {
         float min = Float.MAX_VALUE;
-        float max = Float.MIN_VALUE;
+        float max = Float.NEGATIVE_INFINITY;
         for (NutchWritable nvalue : values) {
           float value = ((FloatWritable) nvalue.get()).get();
           if (max < value) {
@@ -622,7 +622,7 @@ public class CrawlDbReader extends AbstractChecker implements Closeable {
         }
         if (k.equals("sc")) {
           float min = Float.MAX_VALUE;
-          float max = Float.MIN_VALUE;
+          float max = Float.NEGATIVE_INFINITY;
           if (stats.containsKey("scn")) {
             min = ((FloatWritable) stats.get("scn")).get();
           } else {
