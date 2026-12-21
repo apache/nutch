@@ -680,7 +680,7 @@ public class CrawlDbReader extends AbstractChecker implements Closeable {
           if (val instanceof BytesWritable) {
             tdigest = MergingDigest
                 .fromBytes(ByteBuffer.wrap(((BytesWritable) val).getBytes(), 0,
-                    ((BytesWritable) value.get()).getLength()));
+                    ((BytesWritable) val).getLength()));
             tdigest.add(tdig);
           } else {
             tdigest = tdig;
