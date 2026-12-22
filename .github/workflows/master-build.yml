@@ -299,16 +299,20 @@ jobs:
       - name: test all
         id: test_all
         if: ${{ steps.filter.outputs.buildconf == 'true' || ( steps.filter.outputs.core  == 'true' && steps.filter.outputs.plugins  == 'true' ) }}
+        # "shell: bash" sets pipefail, so that the step fails if ant fails
+        shell: bash
         run: ant clean test forbidden-api-checks -buildfile build.xml | tee build.log
       # run only if 'core' files were changed
       - name: test core
         id: test_core
         if: ${{ steps.filter.outputs.core == 'true' && steps.filter.outputs.plugins == 'false' && steps.filter.outputs.buildconf == 'false' }}
+        shell: bash
         run: ant clean test-core forbidden-api-checks -buildfile build.xml | tee build.log
       # run only if 'plugins' files were changed
       - name: test plugins
         id: test_plugins
         if: ${{ steps.filter.outputs.plugins == 'true' && steps.filter.outputs.core == 'false' && steps.filter.outputs.buildconf == 'false' }}
+        shell: bash
         run: ant clean test-plugins forbidden-api-checks -buildfile build.xml | tee build.log
       # run indexer integration tests when indexer plugin files change (Docker required, ubuntu-24.04 only)
       - name: test indexer integration
