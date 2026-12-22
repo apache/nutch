@@ -94,7 +94,7 @@ jobs:
         if: steps.bins.outputs.found_artifact == 'true'
         run: |
           mkdir -p ./build/test-reports
-          find ./build/test ./build/*/test/ -name 'TEST-*.xml' -exec cp {} ./build/test-reports/ \;
+          find ./build -path '*/test/TEST-*.xml' -exec cp {} ./build/test-reports/ \;
 
       - name: Verify Sonar inputs
         if: steps.bins.outputs.found_artifact == 'true'
