@@ -28,6 +28,7 @@ import org.apache.nutch.crawl.CrawlDatum;
 import org.apache.nutch.crawl.SignatureFactory;
 import org.apache.nutch.metadata.Metadata;
 import org.apache.nutch.net.URLNormalizers;
+import org.apache.nutch.net.protocols.ProtocolHeaders;
 import org.apache.nutch.plugin.PluginRepository;
 import org.apache.nutch.protocol.Content;
 import org.apache.nutch.protocol.ProtocolOutput;
@@ -248,7 +249,7 @@ public class ParserChecker extends AbstractChecker {
     datum.getMetaData().put(new Text(Metadata.CONTENT_TYPE),
         new Text(contentType));
 
-    if (ParseSegment.isTruncated(content)) {
+    if (ParseSegment.isTruncated(content, new ProtocolHeaders(getConf()))) {
       LOG.warn("Content is truncated, parse may fail!");
     }
 

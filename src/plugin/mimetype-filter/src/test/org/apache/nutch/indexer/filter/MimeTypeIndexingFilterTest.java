@@ -24,6 +24,7 @@ import org.apache.nutch.crawl.CrawlDatum;
 import org.apache.nutch.crawl.Inlinks;
 import org.apache.nutch.indexer.NutchDocument;
 import org.apache.nutch.metadata.Metadata;
+import org.apache.nutch.net.protocols.ProtocolHeaders;
 import org.apache.nutch.net.protocols.Response;
 import org.apache.nutch.parse.Outlink;
 import org.apache.nutch.parse.ParseData;
@@ -53,7 +54,8 @@ public class MimeTypeIndexingFilterTest {
   public void setUp() throws Exception {
     for (int i = 0; i < MIME_TYPES.length; i++) {
       Metadata metadata = new Metadata();
-      metadata.add(Response.CONTENT_TYPE, MIME_TYPES[i]);
+      new ProtocolHeaders(conf).add(metadata, Response.CONTENT_TYPE,
+          MIME_TYPES[i]);
 
       ParseImpl parse = new ParseImpl("text",
           new ParseData(new ParseStatus(), "title", new Outlink[0], metadata));
@@ -113,5 +115,23 @@ public class MimeTypeIndexingFilterTest {
         assertNotNull(doc, "Allow everything else");
       }
     }
+  }
+
+  /**
+   * Parse metadata must not override the Content-Type response header stored in
+   * the content metadata.
+   */
+  @Test
+  public void testParseMetaDoesNotOverrideHeader() throws Exception {
+    conf.set(MimeTypeIndexingFilter.MIMEFILTER_REGEX_FILE, "block-html.txt");
+    filter.setConf(conf);
+    ProtocolHeaders headers = new ProtocolHeaders(conf);
+
+    ParseData data = parses[0].getData(); // text/html header
+    data.getParseMeta().set(headers.key(Response.CONTENT_TYPE), "image/png");
+
+    NutchDocument doc = filter.filter(new NutchDocument(), parses[0],
+        new Text("http://www.example.com/"), new CrawlDatum(), new Inlinks());
+    assertNull(doc, "Header (text/html) must not be overridden by parse meta");
   }
 }

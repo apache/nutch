@@ -33,6 +33,7 @@ import java.util.Base64;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
@@ -228,10 +229,8 @@ public class OkHttp extends HttpBase {
       builder.addNetworkInterceptor(new HTTPFilterIPAddressInterceptor(ipFilterRules));
     }
 
-    if (this.storeIPAddress || this.storeHttpHeaders || this.storeHttpRequest
-        || this.storeProtocolVersions) {
-      builder.addNetworkInterceptor(new HTTPHeadersInterceptor());
-    }
+    // always installed: removes internal pseudo-headers sent by the server
+    builder.addNetworkInterceptor(new HTTPHeadersInterceptor());
 
     // enable support for Zstd, Brotli, Gzip Content-Encoding
     builder.addInterceptor(new CompressionInterceptor(Zstd.INSTANCE,
@@ -307,6 +306,22 @@ public class OkHttp extends HttpBase {
     }
   }
 
+  /**
+   * Names of the pseudo-headers used to pass metadata written by Nutch from the
+   * {@link HTTPHeadersInterceptor} to the {@link OkHttpResponse}. The
+   * interceptor never passes on headers of the same name sent by the server,
+   * but renames them using {@link #REMOTE_HEADER_PREFIX}.
+   */
+  static final Set<String> INTERNAL_HEADERS = Set.of(Response.IP_ADDRESS,
+      Response.REQUEST, Response.RESPONSE_HEADERS, Response.PROTOCOL_VERSIONS,
+      Response.CIPHER_SUITES);
+
+  /**
+   * Prefix used to hand over a header sent by the server, which collides with
+   * an {@link #INTERNAL_HEADERS internal} name, to the {@link OkHttpResponse}.
+   */
+  static final String REMOTE_HEADER_PREFIX = "X-Nutch-Remote-";
+
   class HTTPHeadersInterceptor implements Interceptor {
 
     private String getNormalizedProtocolName(Protocol protocol) {
@@ -380,6 +395,18 @@ public class OkHttp extends HttpBase {
       }
 
       okhttp3.Response.Builder builder = response.newBuilder();
+
+      // never trust pseudo-headers sent by the server: keep them under a
+      // different name, so that they are stored as ordinary response headers
+      for (String name : INTERNAL_HEADERS) {
+        List<String> remoteValues = response.headers(name);
+        if (!remoteValues.isEmpty()) {
+          builder = builder.removeHeader(name);
+          for (String value : remoteValues) {
+            builder = builder.addHeader(REMOTE_HEADER_PREFIX + name, value);
+          }
+        }
+      }
 
       if (ipAddress != null) {
         builder = builder.header(Response.IP_ADDRESS, ipAddress);

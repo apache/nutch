@@ -19,6 +19,7 @@ package org.apache.nutch.protocol;
 import java.text.ParseException;
 
 import org.apache.nutch.net.protocols.HttpDateFormat;
+import org.apache.nutch.net.protocols.ProtocolHeaders;
 import org.apache.nutch.net.protocols.Response;
 
 /**
@@ -35,13 +36,36 @@ public class ProtocolOutput {
     this.status = status;
   }
 
+  /**
+   * @deprecated use {@link #ProtocolOutput(Content, ProtocolHeaders)} so that
+   *             the configured header prefix is respected
+   * @param content
+   *          fetched content
+   */
+  @Deprecated
   public ProtocolOutput(Content content) {
+    this(content, new ProtocolHeaders(null));
+  }
+
+  /**
+   * Successful protocol output, the last-modified time is taken from the
+   * response header <code>Last-Modified</code> if present.
+   *
+   * @param content
+   *          fetched content
+   * @param headers
+   *          policy to look up response headers in the content metadata
+   */
+  public ProtocolOutput(Content content, ProtocolHeaders headers) {
     this.content = content;
     this.status = ProtocolStatus.STATUS_SUCCESS;
-    String lastModifiedDate = content.getMetadata().get(Response.LAST_MODIFIED);
+    String lastModifiedDate = headers.get(content.getMetadata(),
+        Response.LAST_MODIFIED);
     if (lastModifiedDate != null) {
       try {
         long lastModified = HttpDateFormat.toLong(lastModifiedDate);
+        // do not modify the shared STATUS_SUCCESS instance
+        status = new ProtocolStatus(ProtocolStatus.SUCCESS);
         status.setLastModified(lastModified);
       } catch (ParseException e) {
         // last-modified still unset

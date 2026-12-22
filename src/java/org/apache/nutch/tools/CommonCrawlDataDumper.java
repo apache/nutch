@@ -68,6 +68,7 @@ import org.apache.nutch.metadata.Metadata;
 import org.apache.nutch.metadata.Nutch;
 import org.apache.nutch.metrics.ErrorTracker;
 import org.apache.nutch.metrics.NutchMetrics;
+import org.apache.nutch.net.protocols.ProtocolHeaders;
 import org.apache.nutch.protocol.Content;
 import org.apache.nutch.util.DumpFileUtil;
 import org.apache.nutch.util.NutchConfiguration;
@@ -250,6 +251,7 @@ public class CommonCrawlDataDumper extends NutchTool implements Tool {
     Map<String, Integer> filteredCounts = new HashMap<>();
 
     Configuration nutchConfig = NutchConfiguration.create();
+    ProtocolHeaders protocolHeaders = new ProtocolHeaders(nutchConfig);
     Path segmentRootPath = new Path(segmentRootDir.toString());
     FileSystem fs = segmentRootPath.getFileSystem(nutchConfig);
 
@@ -315,7 +317,8 @@ public class CommonCrawlDataDumper extends NutchTool implements Tool {
             if (epochFilename || config.getReverseKey()) {
               try {
                 long epoch = new SimpleDateFormat("EEE, d MMM yyyy HH:mm:ss z")
-                    .parse(getDate(metadata.get("Date"))).getTime();
+                    .parse(getDate(protocolHeaders.get(metadata, "Date")))
+                    .getTime();
                 timestamp = String.valueOf(epoch);
               } catch (ParseException pe) {
                 LOG.warn(pe.getMessage());
@@ -329,13 +332,13 @@ public class CommonCrawlDataDumper extends NutchTool implements Tool {
 
             if (!warc) {
               if (epochFilename) {
-                outputFullPath = DumpFileUtil
-                    .createFileNameFromUrl(outputDir.getAbsolutePath(),
-                        reverseKey, url, timestamp, extensionName, !gzip);
-                outputRelativePath = outputFullPath
-                    .substring(0, outputFullPath.lastIndexOf(File.separator) - 1);
+                outputFullPath = DumpFileUtil.createFileNameFromUrl(
+                    outputDir.getAbsolutePath(), reverseKey, url, timestamp,
+                    extensionName, !gzip);
+                outputRelativePath = outputFullPath.substring(0,
+                    outputFullPath.lastIndexOf(File.separator) - 1);
                 filename = sanitizeArchiveFileName(
-                    content.getMetadata().get(Metadata.DATE)) + "."
+                    protocolHeaders.get(content.getMetadata(), "Date")) + "."
                     + extensionName;
               } else {
                 String md5Ofurl = DumpFileUtil.getUrlMD5(url);

@@ -33,6 +33,7 @@ import org.apache.hadoop.conf.Configuration;
 import org.apache.nutch.crawl.CrawlDatum;
 import org.apache.nutch.metadata.Metadata;
 import org.apache.nutch.net.protocols.HttpDateFormat;
+import org.apache.nutch.net.protocols.ProtocolHeaders;
 import org.apache.nutch.net.protocols.Response;
 import org.apache.nutch.protocol.Content;
 
@@ -55,6 +56,7 @@ public class FtpResponse {
 
   private final Ftp ftp;
   private Configuration conf;
+  private final ProtocolHeaders protocolHeaders;
 
   /**
    * Get the response code.
@@ -70,7 +72,7 @@ public class FtpResponse {
    * @return the header value
    */
   public String getHeader(String name) {
-    return headers.get(name);
+    return protocolHeaders.get(headers, name);
   }
 
   public byte[] getContent() {
@@ -85,6 +87,7 @@ public class FtpResponse {
   public FtpResponse(URL url, CrawlDatum datum, Ftp ftp, Configuration conf)
       throws FtpException, IOException {
 
+    this.protocolHeaders = ftp.getProtocolHeaders();
     this.orig = url.toString();
     this.base = url.toString();
     this.ftp = ftp;
@@ -315,9 +318,9 @@ public class FtpResponse {
       }
 
       FTPFile ftpFile = list.get(0);
-      this.headers.set(Response.CONTENT_LENGTH,
+      protocolHeaders.set(headers, Response.CONTENT_LENGTH,
           Long.valueOf(ftpFile.getSize()).toString());
-      this.headers.set(Response.LAST_MODIFIED,
+      protocolHeaders.set(headers, Response.LAST_MODIFIED,
           HttpDateFormat.toString(ftpFile.getTimestamp()));
       // don't retrieve the file if not changed.
       if (ftpFile.getTimestamp().getTimeInMillis() <= lastModified) {
@@ -360,10 +363,10 @@ public class FtpResponse {
       }
 
       FTPFile ftpFile = list.get(0);
-      this.headers.set(Response.CONTENT_LENGTH,
+      protocolHeaders.set(headers, Response.CONTENT_LENGTH,
           Long.valueOf(ftpFile.getSize()).toString());
       // this.headers.put("content-type", "text/html");
-      this.headers.set(Response.LAST_MODIFIED,
+      protocolHeaders.set(headers, Response.LAST_MODIFIED,
           HttpDateFormat.toString(ftpFile.getTimestamp()));
       this.content = os.toByteArray();
       if (ftpFile.getTimestamp().getTimeInMillis() <= lastModified) {
@@ -383,7 +386,7 @@ public class FtpResponse {
 
       if (FTPReply.isPositiveCompletion(ftp.client.cwd(path))) {
         // it is not a file, but dir, so redirect as a dir
-        this.headers.set(Response.LOCATION, path + "/");
+        protocolHeaders.set(headers, Response.LOCATION, path + "/");
         this.code = 300; // http redirect
         // fixme, should we do ftp.client.cwd("/"), back to top dir?
       } else {
@@ -419,9 +422,9 @@ public class FtpResponse {
 
       ftp.client.retrieveList(null, list, ftp.maxContentLength, ftp.parser);
       this.content = list2html(list, path, "/".equals(path) ? false : true);
-      this.headers.set(Response.CONTENT_LENGTH,
+      protocolHeaders.set(headers, Response.CONTENT_LENGTH,
           Integer.valueOf(this.content.length).toString());
-      this.headers.set(Response.CONTENT_TYPE, "text/html");
+      protocolHeaders.set(headers, Response.CONTENT_TYPE, "text/html");
       // this.headers.put("Last-Modified", null);
 
       // // approximate bytes sent and read
@@ -443,9 +446,9 @@ public class FtpResponse {
       ftp.client = null;
 
       this.content = list2html(list, path, "/".equals(path) ? false : true);
-      this.headers.set(Response.CONTENT_LENGTH,
+      protocolHeaders.set(headers, Response.CONTENT_LENGTH,
           Integer.valueOf(this.content.length).toString());
-      this.headers.set(Response.CONTENT_TYPE, "text/html");
+      protocolHeaders.set(headers, Response.CONTENT_TYPE, "text/html");
       // this.headers.put("Last-Modified", null);
 
       // // approximate bytes sent and read

@@ -24,6 +24,7 @@ import java.util.List;
 import org.apache.hadoop.conf.Configuration;
 import org.apache.hadoop.io.Text;
 import org.apache.nutch.crawl.CrawlDatum;
+import org.apache.nutch.net.protocols.ProtocolHeaders;
 import org.apache.nutch.net.protocols.Response;
 import org.apache.nutch.protocol.Content;
 import org.apache.nutch.protocol.Protocol;
@@ -61,6 +62,8 @@ public class File implements Protocol {
 
   private Configuration conf;
 
+  private ProtocolHeaders protocolHeaders = new ProtocolHeaders(null);
+
   public File() {
   }
 
@@ -70,10 +73,19 @@ public class File implements Protocol {
   @Override
   public void setConf(Configuration conf) {
     this.conf = conf;
+    this.protocolHeaders = new ProtocolHeaders(conf);
     this.maxContentLength = conf.getInt("file.content.limit", 1024 * 1024);
     this.crawlParents = conf.getBoolean("file.crawl.parent", true);
     this.symlinksAsRedirects = conf.getBoolean(
         "file.crawl.redirect_noncanonical", true);
+  }
+
+  /**
+   * @return the {@link ProtocolHeaders} naming policy used to store response
+   *         header fields in the content metadata
+   */
+  public ProtocolHeaders getProtocolHeaders() {
+    return protocolHeaders;
   }
 
   /**
@@ -120,7 +132,8 @@ public class File implements Protocol {
         int code = response.getCode();
 
         if (code == 200) { // got a good response
-          return new ProtocolOutput(response.toContent()); // return it
+          // return it
+          return new ProtocolOutput(response.toContent(), protocolHeaders);
 
         } else if (code == 304) { // got not modified
           return new ProtocolOutput(response.toContent(),
@@ -203,11 +216,12 @@ public class File implements Protocol {
     System.err.println("URL: " + content.getUrl());
     System.err.println("Status: " + output.getStatus());
     System.err.println("Content-Type: " + content.getContentType());
-    System.err.println("Content-Length: "
-        + content.getMetadata().get(Response.CONTENT_LENGTH));
-    System.err.println("Last-Modified: "
-        + content.getMetadata().get(Response.LAST_MODIFIED));
-    String redirectLocation = content.getMetadata().get("Location");
+    System.err.println("Content-Length: " + file.getProtocolHeaders()
+        .get(content.getMetadata(), Response.CONTENT_LENGTH));
+    System.err.println("Last-Modified: " + file.getProtocolHeaders()
+        .get(content.getMetadata(), Response.LAST_MODIFIED));
+    String redirectLocation = file.getProtocolHeaders()
+        .get(content.getMetadata(), Response.LOCATION);
     if (redirectLocation != null) {
       System.err.println("Location: " + redirectLocation);
     }

@@ -97,14 +97,20 @@ public interface Response extends HttpHeaders {
   public int getCode();
 
   /**
-   * Get the value of a named header.
-   * @param name key of the header you wish to retrieve
+   * Get the value of a named response header.
+   *
+   * @param name
+   *          plain name of the header (e.g. <code>Content-Type</code>), not the
+   *          prefixed metadata key, see {@link ProtocolHeaders}
    * @return header value
    */
   public String getHeader(String name);
 
   /**
-   * Get all the headers.
+   * Get the response metadata. Response headers are stored under keys built by
+   * {@link ProtocolHeaders}, metadata written by Nutch (e.g.
+   * {@link #IP_ADDRESS}) under its own unprefixed keys.
+   *
    * @return populated headers {@link org.apache.nutch.metadata.Metadata}
    */
   public Metadata getHeaders();

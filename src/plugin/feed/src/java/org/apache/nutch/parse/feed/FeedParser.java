@@ -32,6 +32,7 @@ import org.apache.nutch.metadata.Feed;
 import org.apache.nutch.metadata.Metadata;
 import org.apache.nutch.net.URLFilters;
 import org.apache.nutch.net.URLNormalizers;
+import org.apache.nutch.net.protocols.ProtocolHeaders;
 import org.apache.nutch.net.protocols.Response;
 import org.apache.nutch.parse.Outlink;
 import org.apache.nutch.parse.Parse;
@@ -73,6 +74,8 @@ public class FeedParser implements Parser {
       .getLogger(MethodHandles.lookup().lookupClass());
 
   private Configuration conf;
+
+  private ProtocolHeaders protocolHeaders = new ProtocolHeaders(null);
 
   private ParserFactory parserFactory;
 
@@ -159,6 +162,7 @@ public class FeedParser implements Parser {
   @Override
   public void setConf(Configuration conf) {
     this.conf = conf;
+    this.protocolHeaders = new ProtocolHeaders(conf);
     this.parserFactory = new ParserFactory(conf);
     this.normalizers = new URLNormalizers(conf, URLNormalizers.SCOPE_OUTLINK);
     this.filters = new URLFilters(conf);
@@ -241,7 +245,8 @@ public class FeedParser implements Parser {
     // some item descriptions contain markup text in them,
     // so we temporarily set their content-type to parse them
     // with another plugin
-    String contentType = contentMeta.get(Response.CONTENT_TYPE);
+    String contentType = protocolHeaders.get(contentMeta,
+        Response.CONTENT_TYPE);
 
     if (description != null)
       text = description.getValue();
@@ -266,13 +271,13 @@ public class FeedParser implements Parser {
 
     if (parse != null) {
       ParseData data = parse.getData();
-      data.getContentMeta().remove(Response.CONTENT_TYPE);
+      protocolHeaders.remove(data.getContentMeta(), Response.CONTENT_TYPE);
       mergeMetadata(data.getParseMeta(), parseMeta);
       parseResult.put(link, new ParseText(parse.getText()),
           new ParseData(ParseStatus.STATUS_SUCCESS, title, data.getOutlinks(),
               data.getContentMeta(), data.getParseMeta()));
     } else {
-      contentMeta.remove(Response.CONTENT_TYPE);
+      protocolHeaders.remove(contentMeta, Response.CONTENT_TYPE);
       parseResult.put(link, new ParseText(text), new ParseData(
           ParseStatus.STATUS_FAILURE, title, new Outlink[0], contentMeta,
           parseMeta));
@@ -346,9 +351,11 @@ public class FeedParser implements Parser {
         contentType = "text/html";
       else if (contentType.equals("xhtml"))
         contentType = "text/xhtml";
-      contentMeta.set(Response.CONTENT_TYPE, contentType + "; " + CHARSET_UTF8);
+      protocolHeaders.set(contentMeta, Response.CONTENT_TYPE,
+          contentType + "; " + CHARSET_UTF8);
     } else {
-      contentMeta.set(Response.CONTENT_TYPE, TEXT_PLAIN_CONTENT_TYPE);
+      protocolHeaders.set(contentMeta, Response.CONTENT_TYPE,
+          TEXT_PLAIN_CONTENT_TYPE);
     }
 
   }

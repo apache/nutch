@@ -41,6 +41,7 @@ import org.apache.hadoop.io.Text;
 import org.apache.nutch.crawl.CrawlDatum;
 import org.apache.nutch.metadata.HttpHeaders;
 import org.apache.nutch.metadata.Nutch;
+import org.apache.nutch.net.protocols.ProtocolHeaders;
 import org.apache.nutch.net.protocols.ProtocolLogUtil;
 import org.apache.nutch.net.protocols.Response;
 import org.apache.nutch.protocol.Content;
@@ -135,6 +136,9 @@ public abstract class HttpBase implements Protocol {
    * must be thread-safe.
    */
   private MimeUtil mimeTypes = null;
+
+  /** Naming policy for response headers stored in the content metadata */
+  private ProtocolHeaders protocolHeaders = new ProtocolHeaders(null);
 
   /** Do we use HTTP/1.1? */
   protected boolean useHttp11 = false;
@@ -237,6 +241,7 @@ public abstract class HttpBase implements Protocol {
     this.acceptCharset = conf.get("http.accept.charset", this.acceptCharset).trim();
     this.accept = conf.get("http.accept", this.accept).trim();
     this.mimeTypes = new MimeUtil(conf);
+    this.protocolHeaders = new ProtocolHeaders(conf);
     // backward-compatible default setting
     this.useHttp11 = conf.getBoolean("http.useHttp11", true);
     this.useHttp2 = conf.getBoolean("http.useHttp2", false);
@@ -355,6 +360,14 @@ public abstract class HttpBase implements Protocol {
     return this.conf;
   }
 
+  /**
+   * @return policy to store and look up response headers in the response
+   *         metadata
+   */
+  public ProtocolHeaders getProtocolHeaders() {
+    return this.protocolHeaders;
+  }
+
   @Override
   public ProtocolOutput getProtocolOutput(Text url, CrawlDatum datum) {
 
@@ -380,13 +393,10 @@ public abstract class HttpBase implements Protocol {
           response.getHeader("Content-Type"), response.getHeaders(), this.mimeTypes);
 
       if (code == 200) { // got a good response
-        return new ProtocolOutput(c); // return it
+        return new ProtocolOutput(c, protocolHeaders); // return it
 
       } else if (code >= 300 && code < 400) { // handle redirect
         String location = response.getHeader("Location");
-        // some broken servers, such as MS IIS, use lowercase header name...
-        if (location == null)
-          location = response.getHeader("location");
         if (location == null)
           location = "";
         u = new URL(u, location);
@@ -710,8 +720,8 @@ public abstract class HttpBase implements Protocol {
     System.out.println("Status: " + out.getStatus());
     if (content != null) {
       System.out.println("Content Type: " + content.getContentType());
-      System.out.println("Content Length: "
-          + content.getMetadata().get(HttpHeaders.CONTENT_LENGTH));
+      System.out.println("Content Length: " + http.getProtocolHeaders()
+          .get(content.getMetadata(), HttpHeaders.CONTENT_LENGTH));
       System.out.println("Content:");
       String text = new String(content.getContent(), StandardCharsets.UTF_8);
       System.out.println(text);

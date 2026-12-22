@@ -55,6 +55,7 @@ import org.apache.nutch.crawl.NutchWritable;
 import org.apache.nutch.metadata.Metadata;
 import org.apache.nutch.metrics.ErrorTracker;
 import org.apache.nutch.metrics.NutchMetrics;
+import org.apache.nutch.net.protocols.ProtocolHeaders;
 import org.apache.nutch.parse.ParseData;
 import org.apache.nutch.parse.ParseSegment;
 import org.apache.nutch.parse.ParseText;
@@ -121,11 +122,13 @@ public class WARCExporter extends Configured implements Tool {
       private Counter omittedEmptyResponseCounter;
       private Counter recordsGeneratedCounter;
       private ErrorTracker errorTracker;
+      private ProtocolHeaders protocolHeaders;
 
       @Override
       public void setup(Context context) {
         // Initialize cached counter references
         initCounters(context);
+        protocolHeaders = new ProtocolHeaders(context.getConfiguration());
         // Initialize error tracker with cached counters
         errorTracker = new ErrorTracker(NutchMetrics.GROUP_WARC_EXPORTER, context);
       }
@@ -256,7 +259,7 @@ public class WARCExporter extends Configured implements Tool {
         // detect if truncated only for fetch success
         String status = CrawlDatum.getStatusName(cd.getStatus());
         if (status.equalsIgnoreCase("STATUS_FETCH_SUCCESS")
-            && ParseSegment.isTruncated(content)) {
+            && ParseSegment.isTruncated(content, protocolHeaders)) {
           buffer.append("WARC-Truncated").append(": ").append("unspecified")
               .append(CRLF);
         }

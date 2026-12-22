@@ -28,6 +28,8 @@ import org.apache.commons.httpclient.util.URIUtil;
 import org.apache.commons.lang3.NotImplementedException;
 import org.apache.hadoop.conf.Configuration;
 import org.apache.nutch.metadata.Metadata;
+import org.apache.nutch.net.protocols.ProtocolHeaders;
+import org.apache.nutch.net.protocols.Response;
 import org.apache.nutch.parse.ParseData;
 import org.apache.nutch.protocol.Content;
 import org.apache.nutch.util.URLUtil;
@@ -52,6 +54,8 @@ public abstract class AbstractCommonCrawlFormat implements CommonCrawlFormat {
 
   protected Configuration conf;
 
+  protected ProtocolHeaders protocolHeaders;
+
   protected String keyPrefix;
 
   protected boolean simpleDateFormat;
@@ -69,6 +73,7 @@ public abstract class AbstractCommonCrawlFormat implements CommonCrawlFormat {
     this.content = content;
     this.metadata = metadata;
     this.conf = nutchConf;
+    this.protocolHeaders = new ProtocolHeaders(nutchConf);
 
     this.keyPrefix = config.getKeyPrefix();
     this.simpleDateFormat = config.getSimpleDateFormat();
@@ -143,11 +148,11 @@ public abstract class AbstractCommonCrawlFormat implements CommonCrawlFormat {
       writeKeyValueWrapper("Content-Type", getResponseContentType());
       writeKeyValueWrapper("Date", getResponseDate());
       writeKeyValueWrapper("Server", getResponseServer());
-      for (String name : metadata.names()) {
+      for (String name : protocolHeaders.names(metadata)) {
         if (name.equalsIgnoreCase("Content-Encoding") || name.equalsIgnoreCase("Content-Type") || name.equalsIgnoreCase("Date") || name.equalsIgnoreCase("Server")) {
           continue;
         }
-        writeKeyValueWrapper(name, metadata.get(name));
+        writeKeyValueWrapper(name, protocolHeaders.get(metadata, name));
       }
       closeHeaders("headers", false, true);
       writeKeyValue("body", getResponseContent());
@@ -213,14 +218,18 @@ public abstract class AbstractCommonCrawlFormat implements CommonCrawlFormat {
     if (this.simpleDateFormat) {
       String timestamp = null;
       try {
-        long epoch = new SimpleDateFormat("EEE, d MMM yyyy HH:mm:ss z").parse(ifNullString(metadata.get(Metadata.LAST_MODIFIED))).getTime();
+        long epoch = new SimpleDateFormat("EEE, d MMM yyyy HH:mm:ss z")
+            .parse(ifNullString(
+                protocolHeaders.get(metadata, Response.LAST_MODIFIED)))
+            .getTime();
         timestamp = String.valueOf(epoch);
       } catch (ParseException pe) {
         LOG.warn(pe.getMessage());
       }
       return timestamp;
     } else {
-      return ifNullString(metadata.get(Metadata.LAST_MODIFIED));
+      return ifNullString(
+          protocolHeaders.get(metadata, Response.LAST_MODIFIED));
     }
   }
 
@@ -293,11 +302,11 @@ public abstract class AbstractCommonCrawlFormat implements CommonCrawlFormat {
   }
 
   protected String getResponseContentEncoding() {
-    return ifNullString(metadata.get("Content-Encoding"));
+    return ifNullString(protocolHeaders.get(metadata, "Content-Encoding"));
   }
 
   protected String getResponseContentType() {
-    return ifNullString(metadata.get("Content-Type"));
+    return ifNullString(protocolHeaders.get(metadata, "Content-Type"));
   }
 
   @Override
@@ -314,19 +323,21 @@ public abstract class AbstractCommonCrawlFormat implements CommonCrawlFormat {
     if (this.simpleDateFormat) {
       String timestamp = null;
       try {
-        long epoch = new SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss z").parse(ifNullString(metadata.get("Date"))).getTime();
+        long epoch = new SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss z")
+            .parse(ifNullString(protocolHeaders.get(metadata, "Date")))
+            .getTime();
         timestamp = String.valueOf(epoch);
       } catch (ParseException pe) {
         LOG.warn(pe.getMessage());
       }
       return timestamp;
     } else {
-      return ifNullString(metadata.get("Date"));
+      return ifNullString(protocolHeaders.get(metadata, "Date"));
     }
   }
 
   protected String getResponseServer() {
-    return ifNullString(metadata.get("Server"));
+    return ifNullString(protocolHeaders.get(metadata, "Server"));
   }
 
   protected String getResponseContent() {
@@ -346,14 +357,16 @@ public abstract class AbstractCommonCrawlFormat implements CommonCrawlFormat {
     if (this.simpleDateFormat) {
       String timestamp = null;
       try {
-        long epoch = new SimpleDateFormat("EEE, d MMM yyyy HH:mm:ss z").parse(ifNullString(metadata.get("Date"))).getTime();
+        long epoch = new SimpleDateFormat("EEE, d MMM yyyy HH:mm:ss z")
+            .parse(ifNullString(protocolHeaders.get(metadata, "Date")))
+            .getTime();
         timestamp = String.valueOf(epoch);
       } catch (ParseException pe) {
         LOG.warn(pe.getMessage());
       }
       return timestamp;
     } else {
-      return ifNullString(metadata.get("Date"));
+      return ifNullString(protocolHeaders.get(metadata, "Date"));
     }
   }
 

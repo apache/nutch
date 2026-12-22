@@ -324,4 +324,13 @@ public class TestProtocolHttpClient extends AbstractHttpProtocolPluginTest {
     fetchPage(port, "/ntlm.jsp", 200, "text/html");
   }
 
+  @Test
+  public void testRemoteHeadersCannotSpoofInternalKeys() throws Exception {
+    assertRemoteHeadersCannotSpoofInternalKeys();
+  }
+
+  @Test
+  public void testRedirectTargetInProtocolStatus() throws Exception {
+    assertRedirectTargetInProtocolStatus();
+  }
 }

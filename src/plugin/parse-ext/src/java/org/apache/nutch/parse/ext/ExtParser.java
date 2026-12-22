@@ -23,6 +23,7 @@ import java.nio.charset.Charset;
 import java.util.Hashtable;
 
 import org.apache.hadoop.conf.Configuration;
+import org.apache.nutch.net.protocols.ProtocolHeaders;
 import org.apache.nutch.net.protocols.Response;
 import org.apache.nutch.parse.Outlink;
 import org.apache.nutch.parse.OutlinkExtractor;
@@ -58,6 +59,8 @@ public class ExtParser implements Parser {
 
   private Configuration conf;
 
+  private ProtocolHeaders protocolHeaders = new ProtocolHeaders(null);
+
   public ExtParser() {
   }
 
@@ -87,7 +90,8 @@ public class ExtParser implements Parser {
 
       byte[] raw = content.getContent();
 
-      String contentLength = content.getMetadata().get(Response.CONTENT_LENGTH);
+      String contentLength = protocolHeaders.get(content.getMetadata(),
+          Response.CONTENT_LENGTH);
       if (contentLength != null
           && raw.length != Integer.parseInt(contentLength)) {
         return new ParseStatus(ParseStatus.FAILED,
@@ -141,6 +145,7 @@ public class ExtParser implements Parser {
   @Override
   public void setConf(Configuration conf) {
     this.conf = conf;
+    this.protocolHeaders = new ProtocolHeaders(conf);
     Extension[] extensions = PluginRepository.get(conf)
         .getExtensionPoint("org.apache.nutch.parse.Parser").getExtensions();
 

@@ -29,6 +29,7 @@ import org.apache.nutch.crawl.CrawlDatum;
 import org.apache.nutch.metadata.CaseInsensitiveMetadata;
 import org.apache.nutch.metadata.Metadata;
 import org.apache.nutch.net.protocols.HttpDateFormat;
+import org.apache.nutch.net.protocols.ProtocolHeaders;
 import org.apache.nutch.net.protocols.Response;
 import org.apache.nutch.protocol.ProtocolException;
 import org.apache.nutch.protocol.http.api.HttpBase;
@@ -48,6 +49,7 @@ public class OkHttpResponse implements Response {
   private byte[] content;
   private int code;
   private Metadata headers = new Metadata();
+  private final ProtocolHeaders protocolHeaders;
 
   /** Container to store whether and why content has been truncated */
   public static class TruncatedContent {
@@ -72,6 +74,7 @@ public class OkHttpResponse implements Response {
 
   public OkHttpResponse(OkHttp okhttp, URL url, CrawlDatum datum)
       throws ProtocolException, IOException {
+    this.protocolHeaders = okhttp.getProtocolHeaders();
 
     this.url = url;  // provisional; overwritten below with the normalized form
 
@@ -123,11 +126,25 @@ public class OkHttpResponse implements Response {
         String key = httpHeaders.name(i);
         String value = httpHeaders.value(i);
 
+        // header names are case-insensitive: the key may have any case
+        if (key.regionMatches(true, 0, OkHttp.REMOTE_HEADER_PREFIX, 0,
+            OkHttp.REMOTE_HEADER_PREFIX.length())
+            && OkHttp.INTERNAL_HEADERS.contains(
+                key.substring(OkHttp.REMOTE_HEADER_PREFIX.length()))) {
+          // sent by the server, see OkHttp.HTTPHeadersInterceptor
+          key = key.substring(OkHttp.REMOTE_HEADER_PREFIX.length());
+          protocolHeaders.add(responsemetadata, key, value);
+          continue;
+        }
+        if (!OkHttp.INTERNAL_HEADERS.contains(key)) {
+          protocolHeaders.add(responsemetadata, key, value);
+          continue;
+        }
+        // pseudo-header set by OkHttp.HTTPHeadersInterceptor
         if (key.equals(REQUEST) || key.equals(RESPONSE_HEADERS)) {
           value = new String(Base64.getDecoder().decode(value),
               StandardCharsets.ISO_8859_1);
         }
-
         responsemetadata.add(key, value);
       }
       LOG.debug("{} - {} {} {}", url, response.protocol(), response.code(),
@@ -249,7 +266,7 @@ public class OkHttpResponse implements Response {
 
   @Override
   public String getHeader(String name) {
-    return this.headers.get(name);
+    return protocolHeaders.get(this.headers, name);
   }
 
   @Override

@@ -30,6 +30,7 @@ import org.apache.nutch.crawl.SignatureFactory;
 import org.apache.nutch.metadata.Metadata;
 import org.apache.nutch.metadata.Nutch;
 import org.apache.nutch.net.URLNormalizers;
+import org.apache.nutch.net.protocols.ProtocolHeaders;
 import org.apache.nutch.parse.Parse;
 import org.apache.nutch.parse.ParseResult;
 import org.apache.nutch.parse.ParseSegment;
@@ -228,7 +229,7 @@ public class IndexingFiltersChecker extends AbstractChecker {
     datum.getMetaData().put(new Text(Metadata.CONTENT_TYPE),
         new Text(contentType));
 
-    if (ParseSegment.isTruncated(content)) {
+    if (ParseSegment.isTruncated(content, new ProtocolHeaders(getConf()))) {
       LOG.warn("Content is truncated, parse may fail!");
     }
 
