@@ -1,0 +1,51 @@
+# Licensed to the Apache Software Foundation (ASF) under one or more
+# contributor license agreements.  See the NOTICE file distributed with
+# this work for additional information regarding copyright ownership.
+# The ASF licenses this file to You under the Apache License, Version 2.0
+# (the "License"); you may not use this file except in compliance with
+# the License.  You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# Files without a license header, relative to src/. Read by the Apache Rat audit
+# of both builds ("ant releaseaudit", "./gradlew rat").
+plugin/language-identifier/src/java/org/apache/nutch/analysis/lang/langmappings.properties
+plugin/language-identifier/src/test/org/apache/nutch/analysis/lang/da.test
+plugin/language-identifier/src/test/org/apache/nutch/analysis/lang/de.test
+plugin/language-identifier/src/test/org/apache/nutch/analysis/lang/el.test
+plugin/language-identifier/src/test/org/apache/nutch/analysis/lang/en.test
+plugin/language-identifier/src/test/org/apache/nutch/analysis/lang/es.test
+plugin/language-identifier/src/test/org/apache/nutch/analysis/lang/fi.test
+plugin/language-identifier/src/test/org/apache/nutch/analysis/lang/fr.test
+plugin/language-identifier/src/test/org/apache/nutch/analysis/lang/it.test
+plugin/language-identifier/src/test/org/apache/nutch/analysis/lang/nl.test
+plugin/language-identifier/src/test/org/apache/nutch/analysis/lang/pt.test
+plugin/language-identifier/src/test/org/apache/nutch/analysis/lang/sv.test
+plugin/language-identifier/src/test/org/apache/nutch/analysis/lang/test-referencial.txt
+plugin/parse-tika/sample/ootest.txt
+plugin/parse-tika/sample/test.rtf
+plugin/urlfilter-ignoreexempt/data/.donotdelete
+plugin/urlfilter-automaton/sample/Benchmarks.rules
+plugin/urlfilter-automaton/sample/Benchmarks.urls
+plugin/urlfilter-automaton/sample/IntranetCrawling.rules
+plugin/urlfilter-automaton/sample/IntranetCrawling.urls
+plugin/urlfilter-automaton/sample/WholeWebCrawling.rules
+plugin/urlfilter-automaton/sample/WholeWebCrawling.urls
+plugin/urlfilter-fast/sample/Benchmarks.urls
+plugin/urlfilter-fast/sample/fast-urlfilter-benchmark.txt
+plugin/urlfilter-fast/sample/fast-urlfilter-test.txt
+plugin/urlfilter-fast/sample/test.urls
+plugin/urlfilter-regex/sample/Benchmarks.rules
+plugin/urlfilter-regex/sample/Benchmarks.urls
+plugin/urlfilter-regex/sample/IntranetCrawling.rules
+plugin/urlfilter-regex/sample/IntranetCrawling.urls
+plugin/urlfilter-regex/sample/WholeWebCrawling.rules
+plugin/urlfilter-regex/sample/WholeWebCrawling.urls
+plugin/urlfilter-regex/sample/nutch1838.rules
+plugin/urlfilter-regex/sample/nutch1838.urls
