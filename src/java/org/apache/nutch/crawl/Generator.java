@@ -958,10 +958,10 @@ public class Generator extends NutchTool implements Tool {
 
           if (byDomain) {
             hostorDomainName = URLUtil.getUrlRootByMode(u,
-                URLPartitioner.PARTITION_MODE_DOMAIN).toLowerCase();
+                URLPartitioner.PARTITION_MODE_DOMAIN).toLowerCase(Locale.ROOT);
           } else {
             hostorDomainName = URLUtil.getUrlRootByMode(u,
-                URLPartitioner.PARTITION_MODE_HOST).toLowerCase();
+                URLPartitioner.PARTITION_MODE_HOST).toLowerCase(Locale.ROOT);
           }
 
           MutablePair<HostDatum, int[]> hostDomainCountPair = hostDomainCounts
@@ -1179,10 +1179,10 @@ public class Generator extends NutchTool implements Tool {
 
           if (byDomain) {
             hostorDomainName = URLUtil.getUrlRootByMode(u,
-                URLPartitioner.PARTITION_MODE_DOMAIN).toLowerCase();
+                URLPartitioner.PARTITION_MODE_DOMAIN).toLowerCase(Locale.ROOT);
           } else {
             hostorDomainName = URLUtil.getUrlRootByMode(u,
-                URLPartitioner.PARTITION_MODE_HOST).toLowerCase();
+                URLPartitioner.PARTITION_MODE_HOST).toLowerCase(Locale.ROOT);
           }
 
           hostDomainCount = hostDomainCounts.get(hostorDomainName);
