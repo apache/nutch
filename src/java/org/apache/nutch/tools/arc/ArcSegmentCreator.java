@@ -322,7 +322,7 @@ public class ArcSegmentCreator extends Configured implements Tool {
           // the arc file, TODO: currently this doesn't handle text of errors
           // pages (i.e. 404, etc.). We assume we won't get those.
           ProtocolStatus status = ProtocolStatus.STATUS_SUCCESS;
-          Content content = new Content(urlStr, urlStr, bytes.getBytes(),
+          Content content = new Content(urlStr, urlStr, bytes.copyBytes(),
               contentType, new Metadata(), conf);
 
           // set the url version into the metadata

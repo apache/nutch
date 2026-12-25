@@ -16,65 +16,15 @@
  */
 package org.apache.nutch.crawl;
 
-import org.apache.commons.io.FileUtils;
-import org.apache.hadoop.conf.Configuration;
-import org.apache.hadoop.fs.FileStatus;
-import org.apache.hadoop.fs.FileSystem;
-import org.apache.hadoop.fs.Path;
 import org.apache.hadoop.io.Text;
 import org.apache.hadoop.util.ToolRunner;
-import org.apache.nutch.util.NutchConfiguration;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
-import java.io.File;
-import java.io.IOException;
-import java.lang.invoke.MethodHandles;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
-import static org.junit.jupiter.api.Assertions.*;
 
-public class TestCrawlDbDeduplication {
-  private static final Logger LOG = LoggerFactory
-      .getLogger(MethodHandles.lookup().lookupClass());
-
-  Configuration conf;
-  FileSystem fs;
-  String testDir;
-  Path testCrawlDb;
-  CrawlDbReader reader;
-
-  @BeforeEach
-  public void setUp() throws Exception {
-    conf = NutchConfiguration.create();
-    fs = FileSystem.get(conf);
-    testDir = "test-crawldb-" + new java.util.Random().nextInt();
-    File sampleCrawlDb = new File(System.getProperty("test.build.data", "."),
-        "deduplication-crawldb");
-    LOG.info("Copying CrawlDb {} into test directory {}", sampleCrawlDb,
-        testDir);
-    FileUtils.copyDirectory(sampleCrawlDb, new File(testDir));
-    testCrawlDb = new Path(testDir);
-    for (FileStatus s : fs.listStatus(testCrawlDb)) {
-      LOG.info("{}", s);
-    }
-    reader = new CrawlDbReader();
-  }
-
-  @AfterEach
-  public void tearDown() {
-    try {
-      if (fs.exists(testCrawlDb))
-        fs.delete(testCrawlDb, true);
-    } catch (Exception e) {
-    }
-    try {
-      reader.close();
-    } catch (Exception e) {
-    }
-  }
+public class TestCrawlDbDeduplication extends TestCrawlDbReader {
 
   @Test
   public void testDeduplication() throws Exception {
@@ -104,14 +54,6 @@ public class TestCrawlDbDeduplication {
     // url2 is https://, so it should "survive" as "db_fetched":
     checkStatus(url1, CrawlDatum.STATUS_DB_DUPLICATE);
     checkStatus(url2, CrawlDatum.STATUS_DB_FETCHED);
-  }
-
-  private void checkStatus(String url, byte status) throws IOException {
-    CrawlDatum datum = reader.get(testCrawlDb.toString(), url, conf);
-    assertNotNull(datum, "No CrawlDatum found in CrawlDb for " + url);
-    assertEquals(
-        status, datum.getStatus(),
-        "Expected status for " + url + ": " + CrawlDatum.getStatusName(status));
   }
 
   static class TestDedupReducer extends DeduplicationJob.DedupReducer<Text> {
