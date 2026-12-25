@@ -23,7 +23,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry;
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream;
@@ -32,6 +34,7 @@ import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.filefilter.FileFilterUtils;
 import org.apache.hadoop.conf.Configuration;
 import org.apache.hadoop.fs.Path;
+import org.apache.hadoop.io.MapFile;
 import org.apache.hadoop.io.SequenceFile;
 import org.apache.hadoop.io.Text;
 import org.apache.nutch.metadata.Metadata;
@@ -39,7 +42,9 @@ import org.apache.nutch.metrics.ErrorTracker;
 import org.apache.nutch.protocol.Content;
 import org.apache.nutch.util.NutchConfiguration;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
@@ -201,6 +206,100 @@ public class TestCommonCrawlDataDumper {
       }
     }
     assertTrue(sawBenign, "normal HTTP date was not kept in an entry name");
+  }
+
+  /**
+   * NUTCH-3250: since Nutch 1.15, segment partitions are named
+   * <code>part-r-NNNNN</code>, and a segment usually has several of them. All
+   * documents of all partitions must be dumped.
+   */
+  @Test
+  public void testDumpSegmentWithMultiplePartitions(
+      @TempDir java.nio.file.Path tempDir) throws Exception {
+    File segmentsDir = tempDir.resolve("segments").toFile();
+    File contentDir = new File(segmentsDir, "20261212000000/content");
+    writeContentPartition(new File(contentDir, "part-r-00000"),
+        "https://example.org/first.html");
+    writeContentPartition(new File(contentDir, "part-r-00001"),
+        "https://example.org/second.html");
+
+    File outputDir = tempDir.resolve("dump").toFile();
+    CommonCrawlDataDumper dumper = new CommonCrawlDataDumper(
+        new CommonCrawlConfig());
+    dumper.dump(outputDir, segmentsDir, null, false, null, false, "", false);
+
+    Collection<File> dumpedFiles = FileUtils.listFiles(outputDir,
+        FileFilterUtils.fileFileFilter(),
+        FileFilterUtils.directoryFileFilter());
+    assertEquals(2, dumpedFiles.size(), "documents dumped: " + dumpedFiles);
+    for (String name : new String[] { "first.html", "second.html" }) {
+      assertTrue(
+          dumpedFiles.stream().anyMatch(f -> f.getName().endsWith("_" + name)),
+          "Missed file *_" + name + " in dump");
+    }
+  }
+
+  /**
+   * Partitions are found independent of their names and of the names of the
+   * directories above the segments. Other files are not partitions.
+   */
+  @Test
+  public void testFindContentPartitions(@TempDir java.nio.file.Path tempDir)
+      throws Exception {
+    File segmentsDir = tempDir.resolve("content/data/segments").toFile();
+    File segment = new File(segmentsDir, "20261212000000");
+    File contentDir = new File(segment, "content");
+    File oldName = new File(contentDir, "part-00000");
+    File newName = new File(contentDir, "part-r-00001");
+    File otherName = new File(contentDir, "other");
+    writeContentPartition(oldName, "https://example.org/first.html");
+    writeContentPartition(newName, "https://example.org/second.html");
+    writeContentPartition(otherName, "https://example.org/third.html");
+    // files which are not a content partition
+    writeContentPartition(new File(segment, "parse_text/part-r-00000"),
+        "https://example.org/first.html");
+    assertTrue(new File(contentDir, "_SUCCESS").createNewFile());
+    assertTrue(new File(tempDir.toFile(), "content/README").createNewFile());
+
+    Set<String> expected = Set.of(new File(oldName, "data").getAbsolutePath(),
+        new File(newName, "data").getAbsolutePath(),
+        new File(otherName, "data").getAbsolutePath());
+    assertEquals(expected, findContentPartitions(tempDir.toFile()));
+    assertEquals(expected,
+        findContentPartitions(tempDir.resolve("content").toFile()));
+    assertEquals(expected, findContentPartitions(segmentsDir));
+    assertEquals(expected, findContentPartitions(segment));
+    assertEquals(expected, findContentPartitions(contentDir));
+    assertEquals(Set.of(new File(newName, "data").getAbsolutePath()),
+        findContentPartitions(newName));
+  }
+
+  private Set<String> findContentPartitions(File dir) throws Exception {
+    Path path = new Path(dir.getAbsolutePath());
+    Set<String> parts = new HashSet<>();
+    for (Path part : CommonCrawlDataDumper.findContentPartitions(
+        path.getFileSystem(NutchConfiguration.create()), path)) {
+      parts.add(part.toUri().getPath());
+    }
+    return parts;
+  }
+
+  /**
+   * Writes a segment content partition as a MapFile holding one document, the
+   * way the Fetcher writes it.
+   */
+  private void writeContentPartition(File partDir, String url)
+      throws Exception {
+    Configuration conf = NutchConfiguration.create();
+    byte[] body = "<html><body>example</body></html>"
+        .getBytes(StandardCharsets.UTF_8);
+    try (MapFile.Writer writer = new MapFile.Writer(conf,
+        new Path(partDir.getAbsolutePath()),
+        MapFile.Writer.keyClass(Text.class),
+        SequenceFile.Writer.valueClass(Content.class))) {
+      writer.append(new Text(url),
+          new Content(url, url, body, "text/html", new Metadata(), conf));
+    }
   }
 
   /**

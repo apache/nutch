@@ -55,6 +55,7 @@ import org.apache.hadoop.fs.FileSystem;
 import org.apache.hadoop.fs.LocatedFileStatus;
 import org.apache.hadoop.fs.Path;
 import org.apache.hadoop.fs.RemoteIterator;
+import org.apache.hadoop.io.MapFile;
 import org.apache.hadoop.io.SequenceFile;
 import org.apache.hadoop.io.Text;
 import org.apache.hadoop.io.Writable;
@@ -253,20 +254,8 @@ public class CommonCrawlDataDumper extends NutchTool implements Tool {
     Path segmentRootPath = new Path(segmentRootDir.toString());
     FileSystem fs = segmentRootPath.getFileSystem(nutchConfig);
 
-    //get all paths
-    List<Path> parts = new ArrayList<>();
-    RemoteIterator<LocatedFileStatus> files = fs.listFiles(segmentRootPath, true);
-    String partPattern = ".*" + File.separator + Content.DIR_NAME
-        + File.separator + "part-[0-9]{5}" + File.separator + "data";
-    while (files.hasNext()) {
-      LocatedFileStatus next = files.next();
-      if (next.isFile()) {
-        Path path = next.getPath();
-        if (path.toString().matches(partPattern)){
-          parts.add(path);
-        }
-      }
-    }
+    // get the data files of all content partitions
+    List<Path> parts = findContentPartitions(fs, segmentRootPath);
 
     try (LinkDbReader linkDbReader = linkdb != null
         ? new LinkDbReader(nutchConfig, new Path(linkdb.toString()))
@@ -428,8 +417,6 @@ public class CommonCrawlDataDumper extends NutchTool implements Tool {
           }
         } catch (Exception e){
           LOG.warn("SKIPPED: {} Because : {}", segmentPart, e.getMessage());
-        } finally {
-          fs.close();
         }
       }
 
@@ -442,7 +429,39 @@ public class CommonCrawlDataDumper extends NutchTool implements Tool {
             .displayFileTypes(typeCounts, filteredCounts));
       }
 
+    } finally {
+      // close the file system after all partitions are read: the LinkDbReader
+      // may still use it
+      fs.close();
     }
+  }
+
+  /**
+   * Find the data files of all partitions of the segment content: every file
+   * <code>content/&lt;partition&gt;/data</code> at any depth, no matter how the
+   * partition is named (NUTCH-3250).
+   *
+   * @param fs
+   *          the file system
+   * @param dir
+   *          a segment or a directory holding segments
+   * @return the paths of the data files of all content partitions
+   * @throws IOException
+   *           if a directory cannot be listed
+   */
+  static List<Path> findContentPartitions(FileSystem fs, Path dir)
+      throws IOException {
+    List<Path> parts = new ArrayList<>();
+    RemoteIterator<LocatedFileStatus> files = fs.listFiles(dir, true);
+    while (files.hasNext()) {
+      Path path = files.next().getPath();
+      Path contentDir = path.getParent().getParent();
+      if (path.getName().equals(MapFile.DATA_FILE_NAME) && contentDir != null
+          && contentDir.getName().equals(Content.DIR_NAME)) {
+        parts.add(path);
+      }
+    }
+    return parts;
   }
 
   private void closeStream() {
