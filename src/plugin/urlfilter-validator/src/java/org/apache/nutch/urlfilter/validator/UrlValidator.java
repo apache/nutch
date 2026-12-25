@@ -120,6 +120,12 @@ public class UrlValidator implements URLFilter {
   private static final Pattern IP_V4_DOMAIN_PATTERN = Pattern
       .compile("^(\\d{1,3})[.](\\d{1,3})[.](\\d{1,3})[.](\\d{1,3})$");
 
+  /**
+   * A single 16-bit group of an IPv6 address: one to four hex digits.
+   */
+  private static final Pattern IP_V6_GROUP_PATTERN = Pattern
+      .compile("^[0-9a-fA-F]{1,4}$");
+
   private static final Pattern DOMAIN_PATTERN = Pattern.compile("^" + ATOM
       + "(\\." + ATOM + ")*$");
 
@@ -223,6 +229,11 @@ public class UrlValidator implements URLFilter {
       return false;
     }
 
+    if (authority.startsWith("[")) {
+      // IPv6 address literal (RFC 2732, RFC 3986)
+      return isValidIPv6Authority(authority);
+    }
+
     Matcher authorityMatcher = AUTHORITY_PATTERN.matcher(authority);
     if (!authorityMatcher.matches()) {
       return false;
@@ -232,25 +243,12 @@ public class UrlValidator implements URLFilter {
     boolean hostname = false;
     // check if authority is IP address or hostname
     String hostIP = authorityMatcher.group(PARSE_AUTHORITY_HOST_IP);
-    Matcher matchIPV4Pat = IP_V4_DOMAIN_PATTERN.matcher(hostIP);
-    ipV4Address = matchIPV4Pat.matches();
+    ipV4Address = IP_V4_DOMAIN_PATTERN.matcher(hostIP).matches();
 
     if (ipV4Address) {
       // this is an IP address so check components
-      for (int i = 1; i <= 4; i++) {
-        String ipSegment = matchIPV4Pat.group(i);
-        if (ipSegment == null || ipSegment.length() <= 0) {
-          return false;
-        }
-
-        try {
-          if (Integer.parseInt(ipSegment) > 255) {
-            return false;
-          }
-        } catch (NumberFormatException e) {
-          return false;
-        }
-
+      if (!isValidIPv4Address(hostIP)) {
+        return false;
       }
     } else {
       // Domain is hostname name
@@ -308,6 +306,109 @@ public class UrlValidator implements URLFilter {
 
     String extra = authorityMatcher.group(PARSE_AUTHORITY_EXTRA);
     return isBlankOrNull(extra);
+  }
+
+  /**
+   * Returns true if the value is a dotted-decimal IPv4 address with four
+   * components, each in the range 0 to 255.
+   *
+   * @param address
+   *          IPv4 address to validate.
+   * @return true if the IPv4 address is valid.
+   */
+  private boolean isValidIPv4Address(String address) {
+    Matcher matchIPV4Pat = IP_V4_DOMAIN_PATTERN.matcher(address);
+    if (!matchIPV4Pat.matches()) {
+      return false;
+    }
+    for (int i = 1; i <= 4; i++) {
+      String ipSegment = matchIPV4Pat.group(i);
+      if (ipSegment == null || ipSegment.length() <= 0) {
+        return false;
+      }
+
+      try {
+        if (Integer.parseInt(ipSegment) > 255) {
+          return false;
+        }
+      } catch (NumberFormatException e) {
+        return false;
+      }
+
+    }
+    return true;
+  }
+
+  /**
+   * Returns true if the authority is an IPv6 address literal enclosed in square
+   * brackets, optionally followed by a port, e.g.
+   * <code>[2001:db8::1]:8080</code>. IPv6 zone identifiers (RFC 6874) and
+   * IPvFuture literals are not accepted.
+   *
+   * @param authority
+   *          Authority value starting with <code>[</code>.
+   * @return true if the IPv6 address and the optional port are valid.
+   * @see <a href="https://www.rfc-editor.org/rfc/rfc3986#section-3.2.2">RFC
+   *      3986, section 3.2.2</a>
+   */
+  private boolean isValidIPv6Authority(String authority) {
+    int end = authority.indexOf(']');
+    if (end < 0) {
+      return false;
+    }
+    if (!isValidIPv6Address(authority.substring(1, end))) {
+      return false;
+    }
+    String port = authority.substring(end + 1);
+    return port.isEmpty() || PORT_PATTERN.matcher(port).matches();
+  }
+
+  /**
+   * Returns true if the value is an IPv6 address in one of the text forms
+   * defined in RFC 4291, section 2.2: eight groups of one to four hex digits
+   * separated by colons, where one run of groups may be compressed to
+   * <code>::</code> and the last two groups may be written as an IPv4 address.
+   * No name resolution is done.
+   *
+   * @param address
+   *          IPv6 address to validate, without square brackets.
+   * @return true if the IPv6 address is valid.
+   * @see <a href="https://www.rfc-editor.org/rfc/rfc4291#section-2.2">RFC 4291,
+   *      section 2.2</a>
+   */
+  private boolean isValidIPv6Address(String address) {
+    int doubleColon = address.indexOf("::");
+    boolean compressed = doubleColon >= 0;
+    if (compressed && address.indexOf("::", doubleColon + 1) >= 0) {
+      // at most one "::" (this also rejects ":::")
+      return false;
+    }
+    if ((address.startsWith(":") && !address.startsWith("::"))
+        || (address.endsWith(":") && !address.endsWith("::"))) {
+      return false;
+    }
+    // empty groups only occur next to the single "::"
+    String[] groups = address.split(":", -1);
+    int numGroups = 0;
+    for (int i = 0; i < groups.length; i++) {
+      String group = groups[i];
+      if (group.isEmpty()) {
+        continue;
+      }
+      if (i == groups.length - 1 && group.indexOf('.') >= 0) {
+        // trailing IPv4 address counts as two groups
+        if (!isValidIPv4Address(group)) {
+          return false;
+        }
+        numGroups += 2;
+      } else if (IP_V6_GROUP_PATTERN.matcher(group).matches()) {
+        numGroups++;
+      } else {
+        return false;
+      }
+    }
+    // "::" stands for at least one group of zeros
+    return compressed ? numGroups < 8 : numGroups == 8;
   }
 
   /**

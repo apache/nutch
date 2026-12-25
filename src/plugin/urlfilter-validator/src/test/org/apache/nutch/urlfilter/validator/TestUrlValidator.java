@@ -72,4 +72,76 @@ public class TestUrlValidator {
         "Valid url: ftp://alfa.bravo.pi/foo/bar/plan.pdf");
 
   }
+
+  /**
+   * Test that URLs with an IPv6 address literal as host (RFC 2732, RFC 3986)
+   * are accepted and that malformed IPv6 literals are rejected (NUTCH-2705).
+   */
+  @Test
+  public void testFilterIPv6() {
+    UrlValidator url_validator = new UrlValidator();
+
+    String[] validUrls = { //
+        "http://[2010:836B:4179::836B:4179]/", //
+        "http://[FEDC:BA98:7654:3210:FEDC:BA98:7654:3210]:80/index.html", //
+        "http://[1080:0:0:0:8:800:200C:417A]/index.html", //
+        "http://[3ffe:2a00:100:7031::1]", //
+        "http://[1080::8:800:200C:417A]/foo", //
+        "http://[::192.9.5.5]/ipng", //
+        "http://[::FFFF:129.144.52.38]:80/index.html", //
+        "http://[2010:836B:4179::836B:4179]", //
+        "http://[::1]:8080/path?q=1", //
+        "https://[2001:db8::1]/", //
+        "http://[::]/", //
+        "http://[2001:db8::]/", //
+        "http://[1:2:3:4:5:6:7::]/", //
+        "http://[::2:3:4:5:6:7:8]/", //
+        "http://[1:2:3:4:5:6:1.2.3.4]/" //
+    };
+    for (String url : validUrls) {
+      assertNotNull(url_validator.filter(url), "Valid url: " + url);
+    }
+
+    String[] invalidUrls = { //
+        // missing brackets
+        "http://2001:db8::1/", //
+        "http://::1/", //
+        // unclosed or misplaced brackets
+        "http://[2001:db8::1/", //
+        "http://2001:db8::1]/", //
+        "http://[[2001:db8::1]]/", //
+        "http://[]/", //
+        // invalid hex groups
+        "http://[2001:db8::g1]/", //
+        "http://[2001:db8::12345]/", //
+        "http://[2001:-db8::1]/", //
+        // too many or too few groups
+        "http://[1:2:3:4:5:6:7:8:9]/", //
+        "http://[1:2:3:4:5:6:7::8]/", //
+        "http://[1:2:3:4:5:6:7]/", //
+        "http://[1:2:3:4:5:6:7:1.2.3.4]/", //
+        // more than one "::" or misplaced colons
+        "http://[2001::db8::1]/", //
+        "http://[2001:db8:::1]/", //
+        "http://[:2001:db8::1]/", //
+        "http://[2001:db8::1:]/", //
+        "http://[1:2:3:4:5:6:7:8:]/", //
+        // invalid embedded IPv4 address
+        "http://[::ffff:256.1.2.3]/", //
+        "http://[::ffff:1.2.3]/", //
+        "http://[::1.2.3.4:1]/", //
+        "http://[1.2.3.4]/", //
+        // invalid port
+        "http://[::1]:/", //
+        "http://[::1]:123456/", //
+        "http://[::1]:port/", //
+        "http://[::1]x/", //
+        // zone IDs (RFC 6874) and IPvFuture are not supported
+        "http://[fe80::1%25eth0]/", //
+        "http://[v1.fe80::a+en1]/" //
+    };
+    for (String url : invalidUrls) {
+      assertNull(url_validator.filter(url), "Invalid url: " + url);
+    }
+  }
 }
