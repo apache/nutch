@@ -445,3 +445,326 @@ jobs:
             ./build/coverage/jacoco.xml
           retention-days: 1
           if-no-files-found: ignore
+
+  gradle-javadoc:
+    strategy:
+      matrix:
+        java: ['17', '21']
+        os: [ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up JDK ${{ matrix.java }}
+        uses: actions/setup-java@v6
+        with:
+          java-version: ${{ matrix.java }}
+          distribution: 'temurin'
+          cache: 'gradle'
+      - name: Javadoc (Gradle)
+        run: ./gradlew clean javadoc --no-daemon
+
+  gradle-rat:
+    strategy:
+      matrix:
+        java: ['17', '21']
+        os: [ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up JDK ${{ matrix.java }}
+        uses: actions/setup-java@v6
+        with:
+          java-version: ${{ matrix.java }}
+          distribution: 'temurin'
+          cache: 'gradle'
+      # Fails the job on any unapproved license; report in build/reports/rat.
+      - name: Run Apache Rat (Gradle)
+        run: ./gradlew clean rat --no-daemon
+
+  gradle-bashunit:
+    strategy:
+      matrix:
+        java: ['17']
+        os: [ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d
+        id: filter
+        with:
+          filters: |
+            bashtests:
+              - 'src/bin/**'
+              - 'src/test/bin/**'
+              - '**/*.sh'
+              - 'src/plugin/parse-ext/command'
+              - 'build.gradle.kts'
+              - 'build-logic/**'
+              - 'default.properties'
+      - name: Set up JDK ${{ matrix.java }}
+        if: steps.filter.outputs.bashtests == 'true'
+        uses: actions/setup-java@v6
+        with:
+          java-version: ${{ matrix.java }}
+          distribution: 'temurin'
+          cache: 'gradle'
+      - name: Run bashunit tests (Gradle)
+        if: steps.filter.outputs.bashtests == 'true'
+        run: ./gradlew test-bash --no-daemon
+
+  gradle-build:
+    strategy:
+      fail-fast: false
+      matrix:
+        java: ['17', '21']
+        os: [ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    name: gradle-build (jdk ${{ matrix.java }}, javac.version=17)
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up JDK ${{ matrix.java }}
+        uses: actions/setup-java@v6
+        with:
+          java-version: ${{ matrix.java }}
+          distribution: 'temurin'
+          cache: 'gradle'
+      - name: Build with javac.version=17 (Gradle)
+        run: ./gradlew clean runtime -Pjavac.version=17 --no-daemon
+      - name: Verify bytecode version
+        run: |
+          EXPECTED_VERSION=61
+          echo "Expected major version: $EXPECTED_VERSION (Java 17 bytecode)"
+          cd build/classes/java/main
+          CLASS_FILE=$(find . -name "*.class" ! -name "package-info.class" | head -1)
+          if [ -n "$CLASS_FILE" ]; then
+            echo "Checking: $CLASS_FILE"
+            ACTUAL_VERSION=$(javap -verbose "$CLASS_FILE" 2>/dev/null | grep "major version" | awk '{print $NF}')
+            echo "Actual major version: $ACTUAL_VERSION"
+            if [ "$ACTUAL_VERSION" != "$EXPECTED_VERSION" ]; then
+              echo "ERROR: Bytecode version mismatch!"
+              exit 1
+            fi
+            echo "Bytecode version verified successfully"
+          else
+            echo "ERROR: No class files found"
+            exit 1
+          fi
+
+  gradle-runtime-smoke:
+    needs: gradle-build
+    strategy:
+      fail-fast: false
+      matrix:
+        java: ['17', '21']
+    runs-on: ubuntu-24.04
+    name: gradle-runtime-smoke (jdk ${{ matrix.java }})
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up JDK ${{ matrix.java }}
+        uses: actions/setup-java@v6
+        with:
+          java-version: ${{ matrix.java }}
+          distribution: 'temurin'
+          cache: 'gradle'
+      - name: Build with javac.version=17 (Gradle)
+        run: ./gradlew clean runtime -Pjavac.version=17 --no-daemon
+      - name: Verify runtime on JDK ${{ matrix.java }}
+        run: |
+          echo "Verifying Nutch on JDK ${{ matrix.java }}..."
+          java -version
+          cd runtime/local
+          bin/nutch showproperties | head -20
+          echo "Runtime smoke test complete"
+
+  gradle-tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        java: ['17', '21']
+        os: [ubuntu-24.04, macos-latest]
+    runs-on: ${{ matrix.os }}
+    name: gradle-tests (jdk ${{ matrix.java }}, ${{ matrix.os }})
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up JDK ${{ matrix.java }}
+        uses: actions/setup-java@v6
+        with:
+          java-version: ${{ matrix.java }}
+          distribution: 'temurin'
+          cache: 'gradle'
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d
+        id: filter
+        with:
+          filters: |
+            core:
+              - 'src/java/**'
+              - 'src/test/**'
+              - 'src/testresources/**'
+            plugins:
+              - 'src/plugin/**'
+            indexer_plugins:
+              - 'src/plugin/indexer-*/**'
+              - 'src/plugin/lib-rabbitmq/**'
+            protocol_plugins:
+              - 'src/plugin/protocol-*/**'
+              - 'src/plugin/lib-http/**'
+              - 'src/plugin/lib-htmlunit/**'
+              - 'src/plugin/lib-selenium/**'
+            buildconf:
+              - 'build.xml'
+              - 'ivy/ivy.xml'
+              - 'default.properties'
+              - 'settings.gradle.kts'
+              - 'build.gradle.kts'
+              - 'gradle.properties'
+              - 'gradle/**'
+              - 'build-logic/**'
+              - '.github/workflows/*'
+      - name: test all (Gradle)
+        id: test_all
+        if: ${{ steps.filter.outputs.buildconf == 'true' || ( steps.filter.outputs.core == 'true' && steps.filter.outputs.plugins == 'true' ) }}
+        shell: bash
+        run: ./gradlew clean test forbiddenApis --no-daemon | tee build.log
+      - name: test core (Gradle)
+        id: test_core
+        if: ${{ steps.filter.outputs.core == 'true' && steps.filter.outputs.plugins == 'false' && steps.filter.outputs.buildconf == 'false' }}
+        shell: bash
+        run: ./gradlew clean :test :forbiddenApis --no-daemon | tee build.log
+      - name: test plugins (Gradle)
+        id: test_plugins
+        if: ${{ steps.filter.outputs.plugins == 'true' && steps.filter.outputs.core == 'false' && steps.filter.outputs.buildconf == 'false' }}
+        shell: bash
+        run: ./gradlew clean test -x :test forbiddenApis --no-daemon | tee build.log
+      - name: test indexer integration (Gradle)
+        id: test_indexer
+        if: ${{ steps.filter.outputs.indexer_plugins == 'true' && matrix.os == 'ubuntu-24.04' }}
+        run: ./gradlew test-indexer-integration --no-daemon
+      - name: test protocol integration (Gradle)
+        id: test_protocol
+        if: ${{ steps.filter.outputs.protocol_plugins == 'true' && matrix.os == 'ubuntu-24.04' }}
+        run: ./gradlew test-protocol-integration --no-daemon
+      - name: Record whether tests ran
+        id: ran
+        if: always()
+        env:
+          TEST_ALL: ${{ steps.test_all.outcome }}
+          TEST_CORE: ${{ steps.test_core.outcome }}
+          TEST_PLUGINS: ${{ steps.test_plugins.outcome }}
+          TEST_INDEXER: ${{ steps.test_indexer.outcome }}
+          TEST_PROTOCOL: ${{ steps.test_protocol.outcome }}
+        run: |
+          ran=false
+          for o in "$TEST_ALL" "$TEST_CORE" "$TEST_PLUGINS" "$TEST_INDEXER" "$TEST_PROTOCOL"; do
+            if [ "$o" = "success" ] || [ "$o" = "failure" ]; then
+              ran=true
+              break
+            fi
+          done
+          echo "value=$ran" >> "$GITHUB_OUTPUT"
+          if [ "$ran" != true ]; then
+            echo "::notice::No Gradle test steps ran (path-filtered). Skipping JaCoCo and artifact uploads."
+          fi
+      - name: Generate JaCoCo XML report (Gradle)
+        if: always() && steps.ran.outputs.value == 'true'
+        run: ./gradlew jacoco-report --no-daemon
+        continue-on-error: true
+      - name: Check for test results
+        id: check_tests
+        if: always() && matrix.os == 'ubuntu-24.04' && steps.ran.outputs.value == 'true'
+        run: |
+          shopt -s globstar nullglob
+          files=(./build/test-results/test/TEST-*.xml ./build/*/test-results/*/TEST-*.xml)
+          if [ ${#files[@]} -gt 0 ]; then
+            echo "has_results=true" >> $GITHUB_OUTPUT
+          else
+            echo "has_results=false" >> $GITHUB_OUTPUT
+          fi
+      - name: Check for deprecation warnings
+        if: always() && matrix.java == '17' && hashFiles('build.log') != ''
+        run: |
+          deprecations=$(grep -iE "warning: \[deprecation\]" build.log || true)
+          if [ -z "$deprecations" ]; then
+            echo ":white_check_mark: No Java deprecation warnings found."
+            exit 0
+          fi
+          APPROVED_FILES=(
+            'CrawlDBTestUtil\.java'
+            'CrawlDbUpdateUtil\.java'
+            'Ftp\.java'
+            'Plugin\.java'
+            'PluginRepository\.java'
+            'RabbitIndexWriterIT\.java'
+          )
+          APPROVED_PATTERN=$(IFS='|'; printf '%s' "${APPROVED_FILES[*]}")
+          unapproved=$(echo "$deprecations" | grep -v -E "$APPROVED_PATTERN" || true)
+          if [ -n "$unapproved" ]; then
+            echo ":x: Unapproved Java deprecation warnings detected! Failing the build."
+            echo "$unapproved"
+            exit 1
+          fi
+          echo ":white_check_mark: Deprecation warnings only in approved deprecated code."
+          exit 0
+      - name: Upload Gradle Build and Test Artifacts (Binaries)
+        uses: actions/upload-artifact@v7
+        if: always() && matrix.os == 'ubuntu-24.04' && matrix.java == '17' && steps.ran.outputs.value == 'true' && steps.check_tests.outputs.has_results == 'true'
+        with:
+          name: gradle-build-artifacts-linux-jdk${{ matrix.java }}
+          path: |
+            ./build/classes/java/main/**/*.class
+            ./build/*/classes/java/main/**/*.class
+            ./build/*/classes/java/test/**/*.class
+          retention-days: 1
+      - name: Upload Gradle Test Report
+        uses: actions/upload-artifact@v7
+        if: always() && matrix.os == 'ubuntu-24.04' && matrix.java == '17' && steps.ran.outputs.value == 'true' && steps.check_tests.outputs.has_results == 'true'
+        with:
+          name: gradle-junit-test-results-linux-jdk${{ matrix.java }}
+          path: |
+            ./build/test-results/test/TEST-*.xml
+            ./build/*/test-results/*/TEST-*.xml
+          retention-days: 1
+      - name: Upload Gradle Coverage Data
+        uses: actions/upload-artifact@v7
+        if: always() && matrix.os == 'ubuntu-24.04' && steps.ran.outputs.value == 'true'
+        with:
+          name: gradle-coverage-data-linux-jdk${{ matrix.java }}
+          path: |
+            ./build/coverage/*.exec
+            ./build/coverage/jacoco.xml
+          retention-days: 1
+          if-no-files-found: ignore
+
+  dependency-parity:
+    runs-on: ubuntu-24.04
+    name: dependency-parity (Ant vs Gradle)
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: 'gradle'
+      - name: Cache Ivy dependencies
+        uses: actions/cache@v6
+        with:
+          path: ~/.ivy2/cache
+          key: ${{ runner.os }}-ivy-${{ hashFiles('ivy/ivy.xml', 'src/plugin/**/ivy.xml') }}
+          restore-keys: |
+            ${{ runner.os }}-ivy-
+      - name: Build the runtime with Ant
+        run: |
+          ant clean runtime -buildfile build.xml
+          mkdir /tmp/ant
+          mv build/lib build/plugins /tmp/ant/
+      - name: Build the runtime with Gradle and compare the libraries
+        run: |
+          ./gradlew clean runtime --no-daemon
+          list() {
+            (cd "$1" && find . -name '*.jar' ! -name 'apache-nutch-*.jar' | sort)
+          }
+          diff <(list /tmp/ant/lib) <(list runtime/local/lib)
+          diff <(list /tmp/ant/plugins) <(list build/plugins)
+          echo "Ant and Gradle resolve the same libraries"

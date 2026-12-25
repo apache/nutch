@@ -833,8 +833,9 @@
       </fileset>
     </copy>
 
+    <!-- The Ant source package does not include the Gradle build. -->
     <copy todir="${src.dist.version.dir}/src" includeEmptyDirs="true">
-      <fileset dir="src"/>
+      <fileset dir="src" excludes="**/*.gradle.kts,test/run-bashunit.sh"/>
     </copy>
 
     <copy todir="${src.dist.version.dir}/ivy" includeEmptyDirs="true">
@@ -843,6 +844,7 @@
 
     <copy todir="${src.dist.version.dir}/" file="build.xml"/>
     <copy todir="${src.dist.version.dir}/" file="default.properties"/>
+    <copy todir="${src.dist.version.dir}/" file=".rat-excludes"/>
 
     <copy todir="${src.dist.version.dir}/" file="LICENSE-binary"/>
     <copy todir="${src.dist.version.dir}/" file="NOTICE-binary"/>
@@ -1059,40 +1061,7 @@
         reportFile="${build.dir}/apache-rat-report.txt">
       <fileset dir="src">
         <include name="**"/>
-        <exclude name="plugin/language-identifier/src/java/org/apache/nutch/analysis/lang/langmappings.properties"/>
-        <exclude name="plugin/language-identifier/src/test/org/apache/nutch/analysis/lang/da.test"/>
-        <exclude name="plugin/language-identifier/src/test/org/apache/nutch/analysis/lang/de.test"/>
-        <exclude name="plugin/language-identifier/src/test/org/apache/nutch/analysis/lang/el.test"/>
-        <exclude name="plugin/language-identifier/src/test/org/apache/nutch/analysis/lang/en.test"/>
-        <exclude name="plugin/language-identifier/src/test/org/apache/nutch/analysis/lang/es.test"/>
-        <exclude name="plugin/language-identifier/src/test/org/apache/nutch/analysis/lang/fi.test"/>
-        <exclude name="plugin/language-identifier/src/test/org/apache/nutch/analysis/lang/fr.test"/>
-        <exclude name="plugin/language-identifier/src/test/org/apache/nutch/analysis/lang/it.test"/>
-        <exclude name="plugin/language-identifier/src/test/org/apache/nutch/analysis/lang/nl.test"/>
-        <exclude name="plugin/language-identifier/src/test/org/apache/nutch/analysis/lang/pt.test"/>
-        <exclude name="plugin/language-identifier/src/test/org/apache/nutch/analysis/lang/sv.test"/>
-        <exclude name="plugin/language-identifier/src/test/org/apache/nutch/analysis/lang/test-referencial.txt"/>
-        <exclude name="plugin/parse-tika/sample/ootest.txt"/>
-        <exclude name="plugin/parse-tika/sample/test.rtf"/>
-        <exclude name="plugin/urlfilter-ignoreexempt/data/.donotdelete"/>
-        <exclude name="plugin/urlfilter-automaton/sample/Benchmarks.rules"/>
-        <exclude name="plugin/urlfilter-automaton/sample/Benchmarks.urls"/>
-        <exclude name="plugin/urlfilter-automaton/sample/IntranetCrawling.rules"/>
-        <exclude name="plugin/urlfilter-automaton/sample/IntranetCrawling.urls"/>
-        <exclude name="plugin/urlfilter-automaton/sample/WholeWebCrawling.rules"/>
-        <exclude name="plugin/urlfilter-automaton/sample/WholeWebCrawling.urls"/>
-        <exclude name="plugin/urlfilter-fast/sample/Benchmarks.urls"/>
-        <exclude name="plugin/urlfilter-fast/sample/fast-urlfilter-benchmark.txt"/>
-        <exclude name="plugin/urlfilter-fast/sample/fast-urlfilter-test.txt"/>
-        <exclude name="plugin/urlfilter-fast/sample/test.urls"/>
-        <exclude name="plugin/urlfilter-regex/sample/Benchmarks.rules"/>
-        <exclude name="plugin/urlfilter-regex/sample/Benchmarks.urls"/>
-        <exclude name="plugin/urlfilter-regex/sample/IntranetCrawling.rules"/>
-        <exclude name="plugin/urlfilter-regex/sample/IntranetCrawling.urls"/>
-        <exclude name="plugin/urlfilter-regex/sample/WholeWebCrawling.rules"/>
-        <exclude name="plugin/urlfilter-regex/sample/WholeWebCrawling.urls"/>
-        <exclude name="plugin/urlfilter-regex/sample/nutch1838.rules"/>
-        <exclude name="plugin/urlfilter-regex/sample/nutch1838.urls"/>
+        <excludesfile name=".rat-excludes"/>
       </fileset>
     </rat:report>
   </target>
