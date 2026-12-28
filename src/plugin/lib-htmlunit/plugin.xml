@@ -56,9 +56,6 @@
      <library name="commons-exec-1.3.jar">
        <export name="*"/>
      </library>
-     <library name="commons-io-2.13.0.jar">
-       <export name="*"/>
-     </library>
      <library name="commons-lang3-3.13.0.jar">
        <export name="*"/>
      </library>
