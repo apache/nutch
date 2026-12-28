@@ -99,6 +99,12 @@ public class CrawlDbReader extends AbstractChecker implements Closeable {
   private static final Logger LOG = LoggerFactory
       .getLogger(MethodHandles.lookup().lookupClass());
 
+  /** Statistics key: number of entries with a NaN score */
+  private static final String SCORE_NAN = "scNaN";
+
+  /** Statistics key: number of entries with an infinite score */
+  private static final String SCORE_INFINITE = "scInf";
+
   private MapFile.Reader[] readers = null;
 
   protected String crawlDb;
@@ -391,12 +397,12 @@ public class CrawlDbReader extends AbstractChecker implements Closeable {
       context.write(new Text("retry " + value.getRetriesSinceFetch()), COUNT_1);
 
       if (Float.isNaN(value.getScore())) {
-        context.write(new Text("scNaN"), COUNT_1);
+        context.write(new Text(SCORE_NAN), COUNT_1);
       } else if (Float.isInfinite(value.getScore())) {
         // NUTCH-3102: infinite scores are counted but excluded from the score
         // statistics: they break the t-digest used to calculate the score
         // quantiles and make min/max/average meaningless
-        context.write(new Text("scInf"), COUNT_1);
+        context.write(new Text(SCORE_INFINITE), COUNT_1);
       } else {
         NutchWritable score = new NutchWritable(
             new FloatWritable(value.getScore()));
@@ -461,6 +467,37 @@ public class CrawlDbReader extends AbstractChecker implements Closeable {
     return tdigest;
   }
 
+  /**
+   * Merge two values of the score digest (key <code>scd</code>).
+   *
+   * @param first
+   *          a serialized t-digest or the value of {@link #SCORE_DIGEST_FAILED}
+   * @param second
+   *          a serialized t-digest or the value of {@link #SCORE_DIGEST_FAILED}
+   * @return the serialized merged t-digest, or the value of
+   *         {@link #SCORE_DIGEST_FAILED} if merging fails or already failed for
+   *         one of the values
+   */
+  static Writable mergeScoreDigests(Writable first, Writable second) {
+    if (!(first instanceof BytesWritable firstBytes)
+        || !(second instanceof BytesWritable secondBytes)) {
+      // merging score digests already failed
+      return SCORE_DIGEST_FAILED.get();
+    }
+    try {
+      MergingDigest tdigest = readScoreDigest(firstBytes);
+      tdigest.add(readScoreDigest(secondBytes));
+      ByteBuffer tdigestBytes = ByteBuffer.allocate(tdigest.smallByteSize());
+      tdigest.asSmallBytes(tdigestBytes);
+      return new BytesWritable(tdigestBytes.array());
+    } catch (IllegalArgumentException e) {
+      // NUTCH-3102: merging fails if a digest holds NaN centroids
+      LOG.warn("Failed to merge score digests,"
+          + " score quantiles are not available: {}", e.getMessage());
+      return SCORE_DIGEST_FAILED.get();
+    }
+  }
+
   public static class CrawlDbStatReducer
       extends Reducer<Text, NutchWritable, Text, NutchWritable> {
 
@@ -474,8 +511,8 @@ public class CrawlDbReader extends AbstractChecker implements Closeable {
         Context context) throws IOException, InterruptedException {
       String k = key.toString();
       if (k.equals("T") || k.startsWith("status") || k.startsWith("retry")
-          || k.equals("ftt") || k.equals("fit") || k.equals("scNaN")
-          || k.equals("scInf")) {
+          || k.equals("ftt") || k.equals("fit") || k.equals(SCORE_NAN)
+          || k.equals(SCORE_INFINITE)) {
         // sum all values for this key
         long sum = 0;
         for (NutchWritable value : values) {
@@ -527,8 +564,8 @@ public class CrawlDbReader extends AbstractChecker implements Closeable {
               // marker: merging score digests failed in a combiner
               context.write(key, SCORE_DIGEST_FAILED);
               return;
-            } else if (value instanceof BytesWritable) {
-              MergingDigest tdig = readScoreDigest((BytesWritable) value);
+            } else if (value instanceof BytesWritable bytes) {
+              MergingDigest tdig = readScoreDigest(bytes);
               if (tdigest == null) {
                 tdigest = tdig;
               } else {
@@ -723,27 +760,7 @@ public class CrawlDbReader extends AbstractChecker implements Closeable {
           FloatWritable fvalue = (FloatWritable) value.get();
           ((FloatWritable) val).set(((FloatWritable) val).get() + fvalue.get());
         } else if (k.equals("scd")) {
-          if (!(val instanceof BytesWritable)
-              || !(value.get() instanceof BytesWritable)) {
-            // merging score digests already failed
-            stats.put(k, SCORE_DIGEST_FAILED.get());
-            continue;
-          }
-          MergingDigest tdigest = null;
-          try {
-            tdigest = readScoreDigest((BytesWritable) val);
-            tdigest.add(readScoreDigest((BytesWritable) value.get()));
-          } catch (IllegalArgumentException e) {
-            // NUTCH-3102: merging fails if a digest holds NaN centroids
-            LOG.warn("Failed to merge score digests,"
-                + " score quantiles are not available: {}", e.getMessage());
-            stats.put(k, SCORE_DIGEST_FAILED.get());
-            continue;
-          }
-          ByteBuffer tdigestBytes = ByteBuffer
-              .allocate(tdigest.smallByteSize());
-          tdigest.asSmallBytes(tdigestBytes);
-          stats.put(k, new BytesWritable(tdigestBytes.array()));
+          stats.put(k, mergeScoreDigests(val, value.get()));
         } else {
           LongWritable lvalue = (LongWritable) value.get();
           ((LongWritable) val).set(((LongWritable) val).get() + lvalue.get());
@@ -775,10 +792,9 @@ public class CrawlDbReader extends AbstractChecker implements Closeable {
   private static long getFiniteScoreCount(Map<String, Writable> stats,
       long totalCnt) {
     long cnt = totalCnt;
-    for (String k : new String[] { "scNaN", "scInf" }) {
-      Writable w = stats.get(k);
-      if (w instanceof LongWritable) {
-        cnt -= ((LongWritable) w).get();
+    for (String k : new String[] { SCORE_NAN, SCORE_INFINITE }) {
+      if (stats.get(k) instanceof LongWritable excluded) {
+        cnt -= excluded.get();
       }
     }
     return cnt;
@@ -848,9 +864,9 @@ public class CrawlDbReader extends AbstractChecker implements Closeable {
         LOG.info("max score:\t{}", fvalue);
       } else if (k.equals("sct")) {
         LOG.info("avg score:\t{}", (fvalue / finiteScoreCnt));
-      } else if (k.equals("scNaN")) {
+      } else if (k.equals(SCORE_NAN)) {
         LOG.info("score == NaN:\t{}", value);
-      } else if (k.equals("scInf")) {
+      } else if (k.equals(SCORE_INFINITE)) {
         LOG.info("score == +/-Infinity:\t{}", value);
         LOG.warn("{} CrawlDb entries have an infinite score. They are"
             + " excluded from the score statistics. Infinite scores usually"
@@ -1273,6 +1289,8 @@ public class CrawlDbReader extends AbstractChecker implements Closeable {
       stats.remove("T");
       results.put("totalUrls", String.valueOf(totalCnt.get()));
       long finiteScoreCnt = getFiniteScoreCount(stats, totalCnt.get());
+      // score quantiles are not reported
+      stats.remove("scd");
       Map<String, Object> statusMap = new HashMap<>();
 
       for (Map.Entry<String, Writable> entry : stats.entrySet()) {
@@ -1286,10 +1304,7 @@ public class CrawlDbReader extends AbstractChecker implements Closeable {
         } else if (entry.getValue() instanceof BytesWritable) {
           continue;
         }
-        if (k.equals("scd")) {
-          // score quantiles are not reported
-          continue;
-        } else if (k.equals("scn")) {
+        if (k.equals("scn")) {
           results.put("minScore", String.valueOf(fval));
         } else if (k.equals("scx")) {
           results.put("maxScore", String.valueOf(fval));

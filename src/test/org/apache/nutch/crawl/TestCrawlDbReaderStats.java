@@ -59,7 +59,7 @@ import com.tdunning.math.stats.TDigest;
  * Tests for the CrawlDb statistics ({@code readdb -stats}), in particular the
  * handling of NaN and infinite scores (NUTCH-3102).
  */
-public class TestCrawlDbReaderStats {
+class TestCrawlDbReaderStats {
 
   /**
    * Serialized t-digest holding centroids with mean NaN, posted to NUTCH-3102.
@@ -95,7 +95,7 @@ public class TestCrawlDbReaderStats {
    * finite, infinite and NaN scores.
    */
   @Test
-  public void testStatsWithNonFiniteScores(@TempDir java.nio.file.Path tempDir)
+  void testStatsWithNonFiniteScores(@TempDir java.nio.file.Path tempDir)
       throws Exception {
     Configuration conf = NutchConfiguration.create();
     Path crawl = new Path(tempDir.toUri());
@@ -167,7 +167,7 @@ public class TestCrawlDbReaderStats {
    * quantiles are shown.
    */
   @Test
-  public void testStatsWithoutScoreDigest() throws Exception {
+  void testStatsWithoutScoreDigest() throws Exception {
     Configuration conf = NutchConfiguration.create();
     CrawlDbReader reader = new CrawlDbReader() {
       @Override
@@ -188,9 +188,33 @@ public class TestCrawlDbReaderStats {
   }
 
   @Test
-  public void testReadCorruptScoreDigest() {
-    assertThrows(IllegalArgumentException.class, () -> CrawlDbReader
-        .readScoreDigest(new BytesWritable(corruptDigest())));
+  void testReadCorruptScoreDigest() {
+    BytesWritable corrupt = new BytesWritable(corruptDigest());
+    assertThrows(IllegalArgumentException.class,
+        () -> CrawlDbReader.readScoreDigest(corrupt));
+  }
+
+  /**
+   * Merging the values of the score digest read from the output of the
+   * statistics job.
+   */
+  @Test
+  void testMergeScoreDigests() {
+    BytesWritable first = new BytesWritable(serialize(digestOf(1.0f, 2.0f)));
+    BytesWritable second = new BytesWritable(serialize(digestOf(3.0f)));
+    MergingDigest merged = CrawlDbReader.readScoreDigest(
+        (BytesWritable) CrawlDbReader.mergeScoreDigests(first, second));
+    assertEquals(3, merged.size());
+    assertEquals(1.0, merged.getMin());
+    assertEquals(3.0, merged.getMax());
+
+    // merging fails or already failed for one of the values
+    Writable failed = CrawlDbReader.SCORE_DIGEST_FAILED.get();
+    BytesWritable corrupt = new BytesWritable(corruptDigest());
+    assertEquals(failed, CrawlDbReader.mergeScoreDigests(first, corrupt));
+    assertEquals(failed, CrawlDbReader.mergeScoreDigests(corrupt, first));
+    assertEquals(failed, CrawlDbReader.mergeScoreDigests(first, failed));
+    assertEquals(failed, CrawlDbReader.mergeScoreDigests(failed, first));
   }
 
   /**
@@ -198,7 +222,7 @@ public class TestCrawlDbReaderStats {
    * them is corrupt, whatever the order of the digests.
    */
   @Test
-  public void testReducerWithCorruptScoreDigest() throws Exception {
+  void testReducerWithCorruptScoreDigest() throws Exception {
     byte[] good = serialize(digestOf(1.0f, 2.0f, 3.0f));
     byte[] corrupt = corruptDigest();
     assertReducerWritesFailureMarker(good, corrupt);
@@ -209,7 +233,7 @@ public class TestCrawlDbReaderStats {
    * A failure to merge score digests in a combiner is passed on to the reducer.
    */
   @Test
-  public void testReducerPassesOnFailure() throws Exception {
+  void testReducerPassesOnFailure() throws Exception {
     var context = mockContext();
     new CrawlDbStatReducer().reduce(new Text("scd"),
         List.of(new NutchWritable(new BytesWritable(serialize(digestOf(1.0f)))),
