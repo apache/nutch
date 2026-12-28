@@ -70,6 +70,8 @@ public class TestUrlValidator {
         "Valid url: http://validator.w3.org/feed/check.cgi?url=http%3A%2F%2Ffeeds.feedburner.com%2Fperishablepress");
     assertNotNull(url_validator.filter("ftp://alfa.bravo.pi/mike/check/plan.pdf"),
         "Valid url: ftp://alfa.bravo.pi/foo/bar/plan.pdf");
+    assertNotNull(url_validator.filter("http://192.0.2.1/"),
+        "Valid url: http://192.0.2.1/");
 
   }
 
@@ -96,7 +98,8 @@ public class TestUrlValidator {
         "http://[2001:db8::]/", //
         "http://[1:2:3:4:5:6:7::]/", //
         "http://[::2:3:4:5:6:7:8]/", //
-        "http://[1:2:3:4:5:6:1.2.3.4]/" //
+        "http://[1:2:3:4:5:6:1.2.3.4]/", //
+        "http://[1:2:3:4:5::1.2.3.4]/" //
     };
     for (String url : validUrls) {
       assertNotNull(url_validator.filter(url), "Valid url: " + url);
@@ -120,6 +123,7 @@ public class TestUrlValidator {
         "http://[1:2:3:4:5:6:7::8]/", //
         "http://[1:2:3:4:5:6:7]/", //
         "http://[1:2:3:4:5:6:7:1.2.3.4]/", //
+        "http://[1:2:3:4:5:6::1.2.3.4]/", //
         // more than one "::" or misplaced colons
         "http://[2001::db8::1]/", //
         "http://[2001:db8:::1]/", //
@@ -131,6 +135,7 @@ public class TestUrlValidator {
         "http://[::ffff:1.2.3]/", //
         "http://[::1.2.3.4:1]/", //
         "http://[1.2.3.4]/", //
+        "http://[1:2:3:4:5:1.2.3.4::]/", //
         // invalid port
         "http://[::1]:/", //
         "http://[::1]:123456/", //
