@@ -20,6 +20,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.io.BufferedReader;
+import java.io.IOException;
 import java.io.InputStreamReader;
 import java.lang.invoke.MethodHandles;
 import java.net.ServerSocket;
@@ -118,12 +119,10 @@ public abstract class AbstractHttpProtocolPluginTest {
   }
 
   /**
-   * Starts the test server at a specified port and constant response.
+   * Runs the test server until its socket is closed.
    *
-   * @param port
-   *          Port number. If 0, a random free port is used. The port number
-   *          actually used by the test server is always stored in
-   *          {@link #serverPort}.
+   * @param serverSocket
+   *          socket the test server is listening on
    * @param responder
    *          function to return a response (byte[] containing HTTP response
    *          header and payload content) for a given request header represented
@@ -132,20 +131,13 @@ public abstract class AbstractHttpProtocolPluginTest {
    *          verify request passed as list of HTTP header lines
    * @throws Exception
    */
-  protected void runServer(int port,
+  protected void runServer(ServerSocket serverSocket,
       BiFunction<String, String[], byte[]> responder,
       Predicate<List<String>> requestChecker) throws Exception {
-    server = new ServerSocket(port);
-    serverPort = server.getLocalPort();
     Pattern requestPattern = Pattern.compile("(?i)^GET\\s+(\\S+)");
-    while (true) {
-      if (server.isClosed()) {
-        LOG.info("Server closed, restarting ...");
-        server = new ServerSocket(0); // request a free port
-        serverPort = server.getLocalPort();
-      }
-      LOG.info("Listening on port {}", serverPort);
-      Socket socket = server.accept();
+    while (!serverSocket.isClosed()) {
+      LOG.info("Listening on port {}", serverSocket.getLocalPort());
+      Socket socket = serverSocket.accept();
       LOG.info("Connection received");
       try (BufferedReader in = new BufferedReader(new InputStreamReader(
           socket.getInputStream(), UTF_8))) {
@@ -191,36 +183,53 @@ public abstract class AbstractHttpProtocolPluginTest {
     }
   }
 
+  /**
+   * Starts the test server at a specified port. The port is opened before the
+   * server thread is started, so that a port which is already in use makes the
+   * test fail instead of waiting forever for the server.
+   *
+   * @param port
+   *          Port number. If 0, a random free port is used. The port number
+   *          actually used by the test server is always stored in
+   *          {@link #serverPort}.
+   * @param responder
+   *          see {@link #runServer}
+   * @param requestChecker
+   *          see {@link #runServer}
+   * @throws IOException
+   *           if the port cannot be opened
+   */
   protected void launchServer(int port, BiFunction<String, String[], byte[]> responder,
-      Predicate<List<String>> requestChecker) throws InterruptedException {
+      Predicate<List<String>> requestChecker) throws IOException {
+    server = new ServerSocket(port);
+    serverPort = server.getLocalPort();
+    // the thread keeps its own socket: a test may start another server later
+    ServerSocket serverSocket = server;
     Thread serverThread = new Thread(() -> {
       try {
-        runServer(port, responder, requestChecker);
+        runServer(serverSocket, responder, requestChecker);
       } catch (SocketException e) {
-        LOG.info("Socket on port {} closed: {}",
-            (port == 0 ? serverPort : port), e.getMessage());
+        LOG.info("Socket on port {} closed: {}", serverSocket.getLocalPort(),
+            e.getMessage());
       } catch (Exception e) {
         LOG.warn("Test server died:", e);
       }
     });
     serverThread.start();
-    do {
-      Thread.sleep(50);
-    } while (serverPort == 0); // runServer(...) sets serverPort
   }
 
   protected void launchServer(Function<String, byte[]> responder)
-      throws InterruptedException {
+      throws IOException {
     launchServer(responder, null);
   }
 
   protected void launchServer(Function<String, byte[]> responder,
-      Predicate<List<String>> requestChecker) throws InterruptedException {
+      Predicate<List<String>> requestChecker) throws IOException {
     launchServer(0, responder, requestChecker);
   }
 
   protected void launchServer(int port, Function<String, byte[]> responder,
-      Predicate<List<String>> requestChecker) throws InterruptedException {
+      Predicate<List<String>> requestChecker) throws IOException {
     BiFunction<String, String[], byte[]> responderBiFunc = (String path, String[] ignoredHeaders) -> {
       return responder.apply(path);
     };
@@ -228,23 +237,21 @@ public abstract class AbstractHttpProtocolPluginTest {
   }
 
   protected void launchServer(Map<String, byte[]> responses)
-      throws InterruptedException {
+      throws IOException {
     launchServer(0, (String requestPath) -> {
       return responses.get(requestPath);
     }, null);
   }
 
-  protected void launchServer(String response) throws InterruptedException {
+  protected void launchServer(String response) throws IOException {
     launchServer("/", response);
   }
 
-  protected void launchServer(String path, String response)
-      throws InterruptedException {
+  protected void launchServer(String path, String response) throws IOException {
     launchServer(path, response.getBytes(UTF_8));
   }
 
-  protected void launchServer(String path, byte[] response)
-      throws InterruptedException {
+  protected void launchServer(String path, byte[] response) throws IOException {
     Map<String, byte[]> responses = new TreeMap<>();
     responses.put(path, response);
     launchServer(responses);
