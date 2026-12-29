@@ -195,29 +195,6 @@ class TestCrawlDbReaderStats {
   }
 
   /**
-   * Merging the values of the score digest read from the output of the
-   * statistics job.
-   */
-  @Test
-  void testMergeScoreDigests() {
-    BytesWritable first = new BytesWritable(serialize(digestOf(1.0f, 2.0f)));
-    BytesWritable second = new BytesWritable(serialize(digestOf(3.0f)));
-    MergingDigest merged = CrawlDbReader.readScoreDigest(
-        (BytesWritable) CrawlDbReader.mergeScoreDigests(first, second));
-    assertEquals(3, merged.size());
-    assertEquals(1.0, merged.getMin());
-    assertEquals(3.0, merged.getMax());
-
-    // merging fails or already failed for one of the values
-    Writable failed = CrawlDbReader.SCORE_DIGEST_FAILED.get();
-    BytesWritable corrupt = new BytesWritable(corruptDigest());
-    assertEquals(failed, CrawlDbReader.mergeScoreDigests(first, corrupt));
-    assertEquals(failed, CrawlDbReader.mergeScoreDigests(corrupt, first));
-    assertEquals(failed, CrawlDbReader.mergeScoreDigests(first, failed));
-    assertEquals(failed, CrawlDbReader.mergeScoreDigests(failed, first));
-  }
-
-  /**
    * Merging score digests in the combiner or reducer must not fail if one of
    * them is corrupt, whatever the order of the digests.
    */

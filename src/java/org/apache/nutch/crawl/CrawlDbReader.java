@@ -468,34 +468,14 @@ public class CrawlDbReader extends AbstractChecker implements Closeable {
   }
 
   /**
-   * Merge two values of the score digest (key <code>scd</code>).
+   * Check whether merging the score digests failed.
    *
-   * @param first
-   *          a serialized t-digest or the value of {@link #SCORE_DIGEST_FAILED}
-   * @param second
-   *          a serialized t-digest or the value of {@link #SCORE_DIGEST_FAILED}
-   * @return the serialized merged t-digest, or the value of
-   *         {@link #SCORE_DIGEST_FAILED} if merging fails or already failed for
-   *         one of the values
+   * @param value
+   *          a value of the score digest (key <code>scd</code>)
+   * @return true if the value is the one of {@link #SCORE_DIGEST_FAILED}
    */
-  static Writable mergeScoreDigests(Writable first, Writable second) {
-    if (!(first instanceof BytesWritable firstBytes)
-        || !(second instanceof BytesWritable secondBytes)) {
-      // merging score digests already failed
-      return SCORE_DIGEST_FAILED.get();
-    }
-    try {
-      MergingDigest tdigest = readScoreDigest(firstBytes);
-      tdigest.add(readScoreDigest(secondBytes));
-      ByteBuffer tdigestBytes = ByteBuffer.allocate(tdigest.smallByteSize());
-      tdigest.asSmallBytes(tdigestBytes);
-      return new BytesWritable(tdigestBytes.array());
-    } catch (IllegalArgumentException e) {
-      // NUTCH-3102: merging fails if a digest holds NaN centroids
-      LOG.warn("Failed to merge score digests,"
-          + " score quantiles are not available: {}", e.getMessage());
-      return SCORE_DIGEST_FAILED.get();
-    }
+  static boolean isScoreDigestFailed(Writable value) {
+    return SCORE_DIGEST_FAILED.get().equals(value);
   }
 
   public static class CrawlDbStatReducer
@@ -560,8 +540,8 @@ public class CrawlDbReader extends AbstractChecker implements Closeable {
         try {
           for (NutchWritable nvalue : values) {
             Writable value = nvalue.get();
-            if (value instanceof LongWritable) {
-              // marker: merging score digests failed in a combiner
+            if (isScoreDigestFailed(value)) {
+              // merging score digests failed in a combiner
               context.write(key, SCORE_DIGEST_FAILED);
               return;
             } else if (value instanceof BytesWritable bytes) {
@@ -759,8 +739,6 @@ public class CrawlDbReader extends AbstractChecker implements Closeable {
         } else if (k.equals("sct")) {
           FloatWritable fvalue = (FloatWritable) value.get();
           ((FloatWritable) val).set(((FloatWritable) val).get() + fvalue.get());
-        } else if (k.equals("scd")) {
-          stats.put(k, mergeScoreDigests(val, value.get()));
         } else {
           LongWritable lvalue = (LongWritable) value.get();
           ((LongWritable) val).set(((LongWritable) val).get() + lvalue.get());
@@ -897,7 +875,7 @@ public class CrawlDbReader extends AbstractChecker implements Closeable {
           LOG.info("{} {} ({}):\t{}", st[0], code,
               CrawlDatum.getStatusName((byte) code), val);
       } else if (k.equals("scd")) {
-        if (bytesValue == null) {
+        if (isScoreDigestFailed(val)) {
           LOG.info("score quantiles:\tnot available"
               + " (failed to merge score digests, see warnings)");
           continue;
