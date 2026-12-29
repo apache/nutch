@@ -573,9 +573,8 @@ public class URLUtil {
   }
 
   public static boolean isAscii(String str) {
-    char[] chars = str.toCharArray();
-    for (char c : chars) {
-      if (c > 127) {
+    for (int i = 0; i < str.length(); i++) {
+      if (str.charAt(i) > 127) {
         return false;
       }
     }

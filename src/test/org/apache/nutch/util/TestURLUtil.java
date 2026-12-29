@@ -18,9 +18,11 @@ package org.apache.nutch.util;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.MalformedURLException;
 import java.net.URL;
@@ -360,6 +362,26 @@ public class TestURLUtil {
         URLUtil.toASCII("https://нЭб.РФ/"));
     assertEquals("https://нэб.рф/",
         URLUtil.toUNICODE("https://Xn--90Ax2c.xN--P1ai/"));
+  }
+
+  /**
+   * {@link URLUtil#isAscii(String)} accepts only characters up to and including
+   * U+007F. Covers the empty string and the boundary between U+007F and U+0080,
+   * as well as non-ASCII input both inside and outside of Latin-1. Latin-1
+   * matters because Java stores such Strings with one byte per character
+   * although they are not necessarily ASCII.
+   */
+  @Test
+  public void testIsAscii() {
+    assertTrue(URLUtil.isAscii(""));
+    assertTrue(URLUtil.isAscii("nutch.apache.org"));
+    // U+007F is the last ASCII character
+    assertTrue(URLUtil.isAscii("a\u007f"));
+    // U+0080 and other Latin-1 characters are not ASCII
+    assertFalse(URLUtil.isAscii("a\u0080"));
+    assertFalse(URLUtil.isAscii("uni-t\u00fcbingen.de"));
+    // characters outside of Latin-1
+    assertFalse(URLUtil.isAscii("\u043d\u044d\u0431.\u0440\u0444"));
   }
 
   @Test

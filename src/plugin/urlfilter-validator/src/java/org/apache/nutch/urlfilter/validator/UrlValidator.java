@@ -259,10 +259,9 @@ public class UrlValidator implements URLFilter {
     if (hostname) {
       // LOW-TECH FIX FOR VALIDATOR-202
       // TODO: Rewrite to use ArrayList and .add semantics: see VALIDATOR-203
-      char[] chars = hostIP.toCharArray();
       int size = 1;
-      for (int i = 0; i < chars.length; i++) {
-        if (chars[i] == '.') {
+      for (int i = 0; i < hostIP.length(); i++) {
+        if (hostIP.charAt(i) == '.') {
           size++;
         }
       }

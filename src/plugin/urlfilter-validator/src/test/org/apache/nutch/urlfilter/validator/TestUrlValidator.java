@@ -149,4 +149,21 @@ public class TestUrlValidator {
       assertNull(urlValidator.filter(url), "Invalid url: " + url);
     }
   }
+
+  /**
+   * A host name must consist of at least two dot-separated labels, so
+   * <code>localhost</code> is rejected. A host name with many labels is
+   * accepted; this also checks that the dots are counted correctly, because the
+   * count determines the size of the array holding the labels.
+   */
+  @Test
+  public void testHostnameLabels() {
+    UrlValidator urlValidator = new UrlValidator();
+
+    assertNull(urlValidator.filter("http://localhost/index.html"),
+        "Invalid url: host name with a single label");
+    assertNotNull(
+        urlValidator.filter("http://a.b.c.d.e.f.example.org/index.html"),
+        "Valid url: host name with many labels");
+  }
 }

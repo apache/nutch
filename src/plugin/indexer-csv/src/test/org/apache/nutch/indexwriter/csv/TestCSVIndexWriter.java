@@ -149,6 +149,23 @@ public class TestCSVIndexWriter {
         "If field contains a fields separator, it must be quoted");
   }
 
+  /**
+   * A field value is quoted if it contains any single character of a
+   * multi-character field separator, not only the complete separator. The value
+   * here contains just the second character of the separator <code>:;</code>,
+   * so every separator character must be checked. The separator itself is
+   * written to the output unchanged.
+   */
+  @Test
+  public void testCSVquoteMultiCharFieldSeparator() throws IOException {
+    String[] params = { CSVConstants.CSV_FIELDS, "test,test2",
+        CSVConstants.CSV_FIELD_SEPARATOR, ":;" };
+    String[] fields = { "test", "a;b", "test2", "cd" };
+    String csv = getCSV(params, fields);
+    assertEquals("\"a;b\":;cd", csv.trim(),
+        "If field contains a character of the field separator, it must be quoted");
+  }
+
   @Test
   public void testCSVescapeQuotes() throws IOException {
     String[] params = { CSVConstants.CSV_FIELDS, "test" };

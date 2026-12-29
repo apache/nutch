@@ -30,22 +30,18 @@ public class TestPrefixStringMatcher {
   private final static int NUM_TEST_INPUTS_PER_ROUND = 100;
   private final static int MAX_INPUT_LEN = 20;
 
-  private final static char[] alphabet = new char[] { 'a', 'b', 'c', 'd',
-  // 'e', 'f', 'g', 'h', 'i', 'j',
-  // 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't',
-  // 'u', 'v', 'w', 'x', 'y', 'z', '1', '2', '3', '4',
-  // '5', '6', '7', '8', '9', '0'
-  };
+  /** Deliberately small, so that random inputs match frequently. */
+  private final static String alphabet = "abcd";
 
   private String makeRandString(int minLen, int maxLen) {
     int len = minLen + (int) (Math.random() * (maxLen - minLen));
-    char[] chars = new char[len];
+    StringBuilder sb = new StringBuilder(len);
 
     for (int pos = 0; pos < len; pos++) {
-      chars[pos] = alphabet[(int) (Math.random() * alphabet.length)];
+      sb.append(alphabet.charAt((int) (Math.random() * alphabet.length())));
     }
 
-    return new String(chars);
+    return sb.toString();
   }
 
   @Test

@@ -66,12 +66,11 @@ public class CSVIndexWriter implements IndexWriter {
   protected Charset encoding = StandardCharsets.UTF_8;
 
   /**
-   * represent separators (also quote and escape characters) as char(s) and
+   * represent separators (also quote and escape characters) as String and
    * byte(s) in the output encoding for efficiency.
    */
   protected class Separator {
     protected String sepStr;
-    protected char[] chars;
     protected byte[] bytes;
 
     protected Separator(String sep) {
@@ -81,12 +80,6 @@ public class CSVIndexWriter implements IndexWriter {
     protected void set(String str) {
       if (str != null) {
         sepStr = str;
-        if (str.length() == 0) {
-          // empty separator
-          chars = new char[0];
-        } else {
-          chars = str.toCharArray();
-        }
       }
       // always convert to bytes (encoding may have changed)
       bytes = sepStr.getBytes(encoding);
@@ -95,7 +88,8 @@ public class CSVIndexWriter implements IndexWriter {
     @Override
     public String toString() {
       StringBuilder sb = new StringBuilder();
-      for (char c : chars) {
+      for (int i = 0; i < sepStr.length(); i++) {
+        char c = sepStr.charAt(i);
         if (c == '\n') {
           sb.append("\\n");
         } else if (c == '\r') {
@@ -138,13 +132,9 @@ public class CSVIndexWriter implements IndexWriter {
      * @return position of first occurrence or -1 (not found or empty separator)
      */
     protected int find(String value, int start) {
-      if (chars.length == 0)
-        return -1;
-      if (chars.length == 1)
-        return value.indexOf(chars[0], start);
       int index;
-      for (char c : chars) {
-        if ((index = value.indexOf(c, start)) >= 0) {
+      for (int i = 0; i < sepStr.length(); i++) {
+        if ((index = value.indexOf(sepStr.charAt(i), start)) >= 0) {
           return index;
         }
       }
@@ -371,7 +361,7 @@ public class CSVIndexWriter implements IndexWriter {
   /** Write a value to output stream. If necessary use quote characters. */
   private void writeQuoted (String value) throws IOException {
     int nextQuoteChar;
-    if (quoteCharacter.chars.length > 0
+    if (!quoteCharacter.sepStr.isEmpty()
         && (((nextQuoteChar = quoteCharacter.find(value, 0)) >= 0)
             || (fieldSeparator.find(value, 0) >= 0)
             || (recordSeparator.find(value, 0) >= 0))) {
