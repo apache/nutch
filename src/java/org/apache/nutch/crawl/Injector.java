@@ -468,12 +468,9 @@ public class Injector extends NutchTool implements Tool {
     conf.setBoolean(URL_FILTER_NORMALIZE_ALL, filterNormalizeAll);
     conf.setBoolean("mapreduce.fileoutputcommitter.marksuccessfuljobs", false);
 
-    // create all the required paths
+    // all the required paths
     FileSystem fs = crawlDb.getFileSystem(conf);
     Path current = new Path(crawlDb, CrawlDb.CURRENT_NAME);
-    if (!fs.exists(current))
-      fs.mkdirs(current);
-
     Path tempCrawlDb = new Path(crawlDb,
         "crawldb-" + Integer.toString(new Random().nextInt(Integer.MAX_VALUE)));
 
@@ -485,6 +482,11 @@ public class Injector extends NutchTool implements Tool {
 
     boolean success = false;
     try {
+      // create current/ only if the lock is held: if it is missing after a
+      // failed installation, an empty one would get in the way of restoring it
+      if (!fs.exists(current)) {
+        fs.mkdirs(current);
+      }
       // run the job
       success = job.waitForCompletion(true);
       if (!success) {
@@ -506,19 +508,7 @@ public class Injector extends NutchTool implements Tool {
 
     // save output and perform cleanup: the lock file is removed after a
     // successful installation but kept if the installation failed (NUTCH-3080)
-    try {
-      CrawlDb.install(job, crawlDb);
-    } catch (IOException e) {
-      LOG.error(
-          "Injector: failed to install the new CrawlDb {} in {}. The CrawlDb"
-              + " may be incomplete or damaged! If the lock file {} exists, it"
-              + " is kept on purpose to prevent further updates. Remove it only"
-              + " after you have inspected the CrawlDb (folders current/, old/"
-              + " and the new CrawlDb) and, if necessary, repaired or restored"
-              + " it.",
-          tempCrawlDb, crawlDb, lock, e);
-      throw e;
-    }
+    CrawlDb.install(job, crawlDb);
 
     if (LOG.isInfoEnabled()) {
       long urlsInjected = job.getCounters()

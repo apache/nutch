@@ -215,6 +215,26 @@ public class TestInjector {
         "Job output should be kept if the CrawlDb installation failed");
   }
 
+  /**
+   * NUTCH-3080: a failed installation may leave a locked CrawlDb without
+   * current/. The next injection must not create an empty one: restoring the
+   * backup with <code>mv old current</code> would then move it into current/.
+   */
+  @Test
+  public void testCurrentNotCreatedIfLocked() throws Exception {
+    CrawlDBTestUtil.generateSeedList(fs, urlPath,
+        List.of("http://zzz.com/1.html"));
+    fs.mkdirs(new Path(crawldbPath, "old"));
+    fs.createNewFile(new Path(crawldbPath, CrawlDb.LOCK_NAME));
+    Injector injector = new Injector(conf);
+    assertThrows(IOException.class, () -> injector.inject(crawldbPath, urlPath),
+        "Injector should fail if the CrawlDb is locked");
+    assertFalse(fs.exists(new Path(crawldbPath, CrawlDb.CURRENT_NAME)),
+        "current/ should not be created if the CrawlDb is locked");
+    assertTrue(fs.exists(new Path(crawldbPath, CrawlDb.LOCK_NAME)),
+        "Lock file of another job should be kept");
+  }
+
   private List<String> readCrawldb() throws IOException {
     Path dbfile = new Path(crawldbPath, CrawlDb.CURRENT_NAME
         + "/part-r-00000/data");
