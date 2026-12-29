@@ -387,8 +387,24 @@ public class UrlValidator implements URLFilter {
         || (address.endsWith(":") && !address.endsWith("::"))) {
       return false;
     }
-    // empty groups only occur next to the single "::"
-    String[] groups = address.split(":", -1);
+    int numGroups = countIPv6Groups(address.split(":", -1));
+    if (numGroups < 0) {
+      return false;
+    }
+    // "::" stands for at least one group of zeros
+    return compressed ? numGroups < 8 : numGroups == 8;
+  }
+
+  /**
+   * Counts the groups of an IPv6 address and validates each of them. Empty
+   * groups, which only occur next to <code>::</code>, are not counted. An IPv4
+   * address at the end counts as two groups.
+   *
+   * @param groups
+   *          IPv6 address split at the colons.
+   * @return the number of groups, or -1 if one of them is invalid.
+   */
+  private int countIPv6Groups(String[] groups) {
     int numGroups = 0;
     for (int i = 0; i < groups.length; i++) {
       String group = groups[i];
@@ -396,19 +412,17 @@ public class UrlValidator implements URLFilter {
         continue;
       }
       if (i == groups.length - 1 && group.indexOf('.') >= 0) {
-        // trailing IPv4 address counts as two groups
         if (!isValidIPv4Address(group)) {
-          return false;
+          return -1;
         }
         numGroups += 2;
       } else if (IP_V6_GROUP_PATTERN.matcher(group).matches()) {
         numGroups++;
       } else {
-        return false;
+        return -1;
       }
     }
-    // "::" stands for at least one group of zeros
-    return compressed ? numGroups < 8 : numGroups == 8;
+    return numGroups;
   }
 
   /**
