@@ -429,10 +429,6 @@ public class CommonCrawlDataDumper extends NutchTool implements Tool {
             .displayFileTypes(typeCounts, filteredCounts));
       }
 
-    } finally {
-      // close the file system after all partitions are read: the LinkDbReader
-      // may still use it
-      fs.close();
     }
   }
 

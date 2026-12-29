@@ -33,6 +33,7 @@ import org.apache.commons.compress.compressors.gzip.GzipCompressorInputStream;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.filefilter.FileFilterUtils;
 import org.apache.hadoop.conf.Configuration;
+import org.apache.hadoop.fs.FileSystem;
 import org.apache.hadoop.fs.Path;
 import org.apache.hadoop.io.MapFile;
 import org.apache.hadoop.io.SequenceFile;
@@ -46,6 +47,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
@@ -211,7 +213,8 @@ public class TestCommonCrawlDataDumper {
   /**
    * NUTCH-3250: since Nutch 1.15, segment partitions are named
    * <code>part-r-NNNNN</code>, and a segment usually has several of them. All
-   * documents of all partitions must be dumped.
+   * documents of all partitions must be dumped. The file system must not be
+   * closed, because the instance is shared.
    */
   @Test
   public void testDumpSegmentWithMultiplePartitions(
@@ -224,9 +227,14 @@ public class TestCommonCrawlDataDumper {
         "https://example.org/second.html");
 
     File outputDir = tempDir.resolve("dump").toFile();
+    Path segmentsPath = new Path(segmentsDir.getAbsolutePath());
+    FileSystem fs = segmentsPath.getFileSystem(NutchConfiguration.create());
     CommonCrawlDataDumper dumper = new CommonCrawlDataDumper(
         new CommonCrawlConfig());
     dumper.dump(outputDir, segmentsDir, null, false, null, false, "", false);
+    // a closed file system is replaced by a new instance
+    assertSame(fs, segmentsPath.getFileSystem(NutchConfiguration.create()),
+        "shared file system should not be closed");
 
     Collection<File> dumpedFiles = FileUtils.listFiles(outputDir,
         FileFilterUtils.fileFileFilter(),
@@ -304,10 +312,9 @@ public class TestCommonCrawlDataDumper {
 
   /**
    * Writes the two test documents as a single SequenceFile at
-   * {@code segment/content/part-00000/data}. That is the layout the dumper
-   * scans for, so the file must sit in exactly this location. Each document
-   * is stored with its own URL and a metadata record holding only the
-   * lowercase "date" key.
+   * {@code segment/content/part-00000/data}, the layout written by Nutch
+   * before 1.15. Each document is stored with its own URL and a metadata
+   * record holding only the lowercase "date" key.
    */
   private void writeContentSegment(File segmentDir, String unsafeUrl,
       String unsafeDate, String benignUrl, String benignDate) throws Exception {
