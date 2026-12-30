@@ -80,6 +80,9 @@
     </dependency>
     <!-- End of Hadoop Dependencies -->
 
+    <!-- Newest requested version, Hadoop's POM would otherwise hold it at 1.2.1 -->
+    <dependency org="jakarta.activation" name="jakarta.activation-api" rev="1.2.2" conf="*->default" />
+
     <dependency org="org.apache.tika" name="tika-core" rev="3.3.1" conf="*->default"/>
 
     <dependency org="xerces" name="xercesImpl" rev="2.12.2" />

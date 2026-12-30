@@ -40,6 +40,8 @@
     <dependency org="com.squareup.okhttp3" name="okhttp" rev="5.5.1"/>
     <dependency org="com.squareup.okhttp3" name="okhttp-brotli" rev="5.5.1"/>
     <dependency org="com.squareup.okhttp3" name="okhttp-zstd" rev="5.5.1"/>
+    <!-- zstd-kmp 0.4.0 needs this version, Ivy would otherwise keep okhttp's 2.1.21 -->
+    <dependency org="org.jetbrains.kotlin" name="kotlin-stdlib" rev="2.2.20"/>
   </dependencies>
 
 </ivy-module>

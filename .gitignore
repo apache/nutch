@@ -37,3 +37,5 @@ lib/native/libhdfspp.*
 lib/native/libnativetask.*
 #Jacoco download
 ivy/jacoco*
+# Kotlin compiler cache in Gradle build-logic
+.kotlin/
