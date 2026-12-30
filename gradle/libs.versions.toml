@@ -17,6 +17,9 @@
 # Gradle counterpart of ivy/ivy.xml and src/plugin/*/ivy.xml. While Ant and
 # Gradle coexist, a dependency change must be made in both places; CI checks
 # that the two builds resolve the same JARs.
+#
+# Of conflicting versions the newest wins, in Gradle and in Ivy. An exception is
+# only made where the newest one breaks something, with the reason given at the pin.
 
 [versions]
 hadoop = "3.5.0"

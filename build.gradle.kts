@@ -24,44 +24,47 @@ plugins {
 
 // Core dependencies, the counterpart of ivy/ivy.xml. isTransitive = false is
 // Ivy's conf="*->master".
+//
+// "api" is for libraries whose types appear in public or protected signatures of
+// Nutch core, "implementation" for all others. Plugins can use both, see
+// nutch.plugin.gradle.kts.
 dependencies {
-    api(libs.log4j.api) { isTransitive = false }
-    api(libs.log4j.core) { isTransitive = false }
-    api(libs.log4j.slf4j2.impl) { isTransitive = false }
+    implementation(libs.log4j.api) { isTransitive = false }
+    implementation(libs.log4j.core) { isTransitive = false }
+    implementation(libs.log4j.slf4j2.impl) { isTransitive = false }
     api(libs.slf4j.api) { isTransitive = false }
 
-    api(libs.commons.lang3)
-    api(libs.commons.text)
-    api(libs.commons.collections4) { isTransitive = false }
-    api(libs.httpclient) { isTransitive = false }
+    implementation(libs.commons.lang3)
+    implementation(libs.commons.text)
+    implementation(libs.commons.collections4) { isTransitive = false }
+    implementation(libs.httpclient) { isTransitive = false }
     // commons-httpclient is still required
-    api(libs.commons.httpclient)
-    api(libs.commons.codec)
+    implementation(libs.commons.httpclient)
+    implementation(libs.commons.codec)
 
-    api(libs.commons.io)
-    api(libs.commons.compress)
+    implementation(libs.commons.io)
+    implementation(libs.commons.compress)
     api(libs.commons.jexl3)
     api(libs.t.digest)
 
-    // Strictly 1.9.0: ivy/ivy.xml forces it over newer transitive versions.
-    api(libs.commons.cli)
+    // Exception to "newest version wins": strictly Hadoop 3.5.0's 1.9.0, although
+    // webarchive-commons asks for 1.11.0. Newer versions deprecate HelpFormatter
+    // and Option.Builder.build(), and 1.9.0 has no Option.Builder.get().
+    implementation(libs.commons.cli)
 
-    listOf(
-        libs.hadoop.common,
-        libs.hadoop.hdfs,
-        libs.hadoop.mapreduce.client.core,
-        libs.hadoop.mapreduce.client.jobclient,
-    ).forEach { hadoop ->
-        api(hadoop) {
-            exclude(group = "ch.qos.reload4j")
-            exclude(group = "org.slf4j")
-        }
+    val withoutLogging: ExternalModuleDependency.() -> Unit = {
+        exclude(group = "ch.qos.reload4j")
+        exclude(group = "org.slf4j")
     }
+    api(libs.hadoop.common, withoutLogging)
+    api(libs.hadoop.mapreduce.client.core, withoutLogging)
+    implementation(libs.hadoop.hdfs, withoutLogging)
+    implementation(libs.hadoop.mapreduce.client.jobclient, withoutLogging)
 
-    api(libs.tika.core)
+    implementation(libs.tika.core)
     api(libs.xerces)
-    api(libs.icu4j)
-    api(libs.guava)
+    implementation(libs.icu4j)
+    implementation(libs.guava)
     api(libs.crawler.commons)
     api(libs.gson)
     api(libs.warc.hadoop) {
@@ -69,8 +72,8 @@ dependencies {
     }
 
     api(libs.jackson.databind)
-    api(libs.jackson.annotations)
-    api(libs.jackson.dataformat.cbor)
+    implementation(libs.jackson.annotations)
+    implementation(libs.jackson.dataformat.cbor)
 
     // WARC support
     api(libs.webarchive.commons) {
@@ -85,13 +88,13 @@ dependencies {
         exclude(group = "org.gnu.inet", module = "libidn") // LGPL 2.1
     }
 
-    api(libs.jspecify)
+    implementation(libs.jspecify)
 
     // Needed for the Elasticsearch JEST client
-    api(libs.httpcore.nio)
-    api(libs.httpcore)
+    implementation(libs.httpcore.nio)
+    implementation(libs.httpcore)
 
-    api(libs.asciitable)
+    implementation(libs.asciitable)
 
     // Shared with the plugin tests.
     testFixturesApi(libs.hamcrest)
@@ -111,9 +114,6 @@ dependencies {
     testImplementation(libs.littleproxy)
 }
 
-// Managed by Hadoop's POM, which Ivy applies over newer transitive versions. Not a
-// strict constraint, because that would also apply to parse-tika, which needs 2.x.
-configurations.runtimeClasspath {
-    resolutionStrategy.force("jakarta.activation:jakarta.activation-api:1.2.1")
-}
+// Tests compile and run against the versions that are shipped, even where a test
+// library asks for a newer one (Testcontainers: jackson-annotations 2.20).
 java.consistentResolution { useRuntimeClasspathVersions() }

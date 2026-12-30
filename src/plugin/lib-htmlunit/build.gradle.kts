@@ -21,6 +21,7 @@ plugins {
 
 dependencies {
     compileOnly(project(":plugin:lib-http"))
-    api(libs.selenium.htmlunit)
-    api(libs.htmlunit.driver)
+    // commons-io is provided by Nutch core, older versions break tika-core
+    api(libs.selenium.htmlunit) { exclude(group = "commons-io", module = "commons-io") }
+    api(libs.htmlunit.driver) { exclude(group = "commons-io", module = "commons-io") }
 }

@@ -25,8 +25,8 @@ dependencies {
     api(libs.guava.protocol.http)
 }
 
-// ivy.xml forces this old Guava over newer versions: LittleProxy calls methods
-// that later ones removed.
+// Exception to "newest version wins": LittleProxy 1.1.2 calls
+// HostAndPort.getHostText(), which Guava 22 removed. ivy.xml forces 20.0 too.
 with(configurations) {
     listOf(compileClasspath, runtimeClasspath, testCompileClasspath, testRuntimeClasspath)
 }.forEach { it { resolutionStrategy.force(libs.guava.protocol.http) } }

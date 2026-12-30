@@ -24,8 +24,4 @@ dependencies {
     api(libs.okhttp)
     api(libs.okhttp.brotli)
     api(libs.okhttp.zstd)
-    constraints {
-        // Ivy keeps okhttp:5.5.1's version over zstd-kmp-jvm:0.4.0's 2.2.20.
-        api("org.jetbrains.kotlin:kotlin-stdlib:2.1.21!!")
-    }
 }

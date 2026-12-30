@@ -41,6 +41,12 @@ sourceSets {
 
 configurations.testImplementation { extendsFrom(configurations.compileOnly.get()) }
 
+// The class loader of a plugin gives it access to all libraries of Nutch core, so
+// compile against those too, not only against the ones in core's API.
+listOf(configurations.compileClasspath, configurations.testCompileClasspath).forEach {
+    it { attributes { attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME)) } }
+}
+
 dependencies {
     compileOnly(project(":"))
     testImplementation(testFixtures(project(":")))
