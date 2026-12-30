@@ -74,6 +74,7 @@ public class HtmlUnitProtocolIT extends AbstractProtocolPluginIT {
     ProtocolOutput output = protocol.getProtocolOutput(
         new org.apache.hadoop.io.Text(getTestUrl()), datum);
     assertNotNull(output.getContent(),
-        "protocol-htmlunit must return non-null content for a live nginx page");
+        "protocol-htmlunit must return non-null content for a live nginx page, status: "
+            + output.getStatus());
   }
 }

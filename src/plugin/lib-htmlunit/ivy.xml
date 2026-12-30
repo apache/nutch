@@ -38,8 +38,13 @@
 
   <dependencies>
     <!-- begin selenium dependencies -->
-    <dependency org="org.seleniumhq.selenium" name="selenium-java" rev="4.7.2" />
-    <dependency org="org.seleniumhq.selenium" name="htmlunit-driver" rev="4.7.0" />
+    <!-- commons-io is provided by Nutch core, older versions break tika-core -->
+    <dependency org="org.seleniumhq.selenium" name="selenium-java" rev="4.7.2">
+      <exclude org="commons-io" name="commons-io" />
+    </dependency>
+    <dependency org="org.seleniumhq.selenium" name="htmlunit-driver" rev="4.7.0">
+      <exclude org="commons-io" name="commons-io" />
+    </dependency>
     <!-- end selenium dependencies -->
   </dependencies>
 
