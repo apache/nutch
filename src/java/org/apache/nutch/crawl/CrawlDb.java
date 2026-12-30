@@ -211,12 +211,38 @@ public class CrawlDb extends NutchTool implements Tool {
     }
   }
 
-
+  /**
+   * Install the output of a job as the new CrawlDb: <code>current/</code> is
+   * moved to <code>old/</code> and replaced by the job output, then the lock
+   * file is removed. If the CrawlDb cannot be replaced, this method keeps the
+   * lock file and the job output (NUTCH-3080).
+   *
+   * @param job
+   *          the successfully finished job
+   * @param crawlDb
+   *          the CrawlDb to be replaced
+   * @throws IOException
+   *           if the installation fails. The CrawlDb may be incomplete or
+   *           damaged then.
+   */
   public static void install(Job job, Path crawlDb) throws IOException {
     Configuration conf = job.getConfiguration();
     Path tempCrawlDb = org.apache.hadoop.mapreduce.lib.output.FileOutputFormat
         .getOutputPath(job);
-    install(conf, crawlDb, tempCrawlDb);
+    try {
+      install(conf, crawlDb, tempCrawlDb);
+    } catch (IOException e) {
+      // the exception itself is passed on and not logged here
+      LOG.error(
+          "Failed to install the new CrawlDb {} in {}. The CrawlDb may be"
+              + " incomplete or damaged! If the lock file {} still exists, it is"
+              + " kept on purpose to prevent further updates. Remove it only"
+              + " after you have inspected the CrawlDb (folders current/, old/"
+              + " and, if it still exists, the new CrawlDb) and, if necessary,"
+              + " repaired or restored it.",
+          tempCrawlDb, crawlDb, new Path(crawlDb, LOCK_NAME));
+      throw e;
+    }
   }
 
   public static void main(String[] args) throws Exception {

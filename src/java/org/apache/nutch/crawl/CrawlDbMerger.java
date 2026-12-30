@@ -147,12 +147,16 @@ public class CrawlDbMerger extends Configured implements Tool {
         NutchJob.cleanupAfterFailure(outPath, lock, fs);
         throw new RuntimeException(message);
       }
-      CrawlDb.install(job, output);
     } catch (IOException | InterruptedException | ClassNotFoundException e) {
       LOG.error("CrawlDbMerge job failed: {}", e.getMessage());
       NutchJob.cleanupAfterFailure(outPath, lock, fs);
       throw e;
     }
+
+    // install the merged CrawlDb: the lock file is removed after a successful
+    // installation but kept if the installation failed (NUTCH-3080)
+    CrawlDb.install(job, output);
+
     stopWatch.stop();
     LOG.info("CrawlDb merge: finished, elapsed: {}", stopWatch.getTime(
         TimeUnit.MILLISECONDS));

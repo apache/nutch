@@ -468,12 +468,9 @@ public class Injector extends NutchTool implements Tool {
     conf.setBoolean(URL_FILTER_NORMALIZE_ALL, filterNormalizeAll);
     conf.setBoolean("mapreduce.fileoutputcommitter.marksuccessfuljobs", false);
 
-    // create all the required paths
+    // all the required paths
     FileSystem fs = crawlDb.getFileSystem(conf);
     Path current = new Path(crawlDb, CrawlDb.CURRENT_NAME);
-    if (!fs.exists(current))
-      fs.mkdirs(current);
-
     Path tempCrawlDb = new Path(crawlDb,
         "crawldb-" + Integer.toString(new Random().nextInt(Integer.MAX_VALUE)));
 
@@ -483,9 +480,15 @@ public class Injector extends NutchTool implements Tool {
     // lock an existing crawldb to prevent multiple simultaneous updates
     Path lock = CrawlDb.lock(conf, crawlDb, false);
 
+    boolean success = false;
     try {
+      // create current/ only if the lock is held: if it is missing after a
+      // failed installation, an empty one would get in the way of restoring it
+      if (!fs.exists(current)) {
+        fs.mkdirs(current);
+      }
       // run the job
-      boolean success = job.waitForCompletion(true);
+      success = job.waitForCompletion(true);
       if (!success) {
         String message = NutchJob.getJobFailureLogMessage("Injector", job);
         LOG.error(message);
@@ -493,56 +496,66 @@ public class Injector extends NutchTool implements Tool {
         // throw exception so that calling routine can exit with error
         throw new RuntimeException(message);
       }
-
-      // save output and perform cleanup
-      CrawlDb.install(job, crawlDb);
-
-      if (LOG.isInfoEnabled()) {
-        long urlsInjected = job.getCounters()
-            .findCounter(NutchMetrics.GROUP_INJECTOR,
-                NutchMetrics.INJECTOR_URLS_INJECTED_TOTAL).getValue();
-        long urlsInjectedUniq = job.getCounters()
-            .findCounter(NutchMetrics.GROUP_INJECTOR,
-                NutchMetrics.INJECTOR_URLS_INJECTED_UNIQUE_TOTAL).getValue();
-        long urlsFiltered = job.getCounters()
-            .findCounter(NutchMetrics.GROUP_INJECTOR,
-                NutchMetrics.INJECTOR_URLS_FILTERED_TOTAL).getValue();
-        long urlsMerged = job.getCounters()
-            .findCounter(NutchMetrics.GROUP_INJECTOR,
-                NutchMetrics.INJECTOR_URLS_MERGED_TOTAL).getValue();
-        long urlsPurged404 = job.getCounters()
-            .findCounter(NutchMetrics.GROUP_INJECTOR,
-                NutchMetrics.INJECTOR_URLS_PURGED_404_TOTAL).getValue();
-        long urlsPurgedFilter = job.getCounters()
-            .findCounter(NutchMetrics.GROUP_INJECTOR,
-                NutchMetrics.INJECTOR_URLS_PURGED_FILTER_TOTAL).getValue();
-        LOG.info("Injector: Total urls rejected by filters: {}", urlsFiltered);
-        LOG.info(
-            "Injector: Total urls injected after normalization and filtering: {} (unique URLs: {})",
-            urlsInjected, urlsInjectedUniq);
-        LOG.info("Injector: Total urls injected but already in CrawlDb: {}",
-            urlsMerged);
-        LOG.info("Injector: Total new urls injected: {}",
-            (urlsInjectedUniq - urlsMerged));
-        if (filterNormalizeAll) {
-          LOG.info("Injector: Total urls removed from CrawlDb by filters: {}",
-              urlsPurgedFilter);
-        }
-        if (conf.getBoolean(CrawlDb.CRAWLDB_PURGE_404, false)) {
-          LOG.info(
-              "Injector: Total urls with status gone removed from CrawlDb (db.update.purge.404): {}",
-              urlsPurged404);
-        }
-
-        stopWatch.stop();
-        LOG.info("Injector: finished, elapsed: {} ms", stopWatch.getTime(TimeUnit.MILLISECONDS));
-      }
     } catch (IOException | InterruptedException | ClassNotFoundException | NullPointerException e) {
       LOG.error("Injector job failed: {}", e.getMessage());
       NutchJob.cleanupAfterFailure(tempCrawlDb, lock, fs);
       throw e;
     } finally {
-      LockUtil.removeLockFile(fs, lock);
+      if (!success) {
+        LockUtil.removeLockFile(fs, lock);
+      }
+    }
+
+    // save output and perform cleanup: the lock file is removed after a
+    // successful installation but kept if the installation failed (NUTCH-3080)
+    CrawlDb.install(job, crawlDb);
+
+    if (LOG.isInfoEnabled()) {
+      long urlsInjected = job.getCounters()
+          .findCounter(NutchMetrics.GROUP_INJECTOR,
+              NutchMetrics.INJECTOR_URLS_INJECTED_TOTAL)
+          .getValue();
+      long urlsInjectedUniq = job.getCounters()
+          .findCounter(NutchMetrics.GROUP_INJECTOR,
+              NutchMetrics.INJECTOR_URLS_INJECTED_UNIQUE_TOTAL)
+          .getValue();
+      long urlsFiltered = job.getCounters()
+          .findCounter(NutchMetrics.GROUP_INJECTOR,
+              NutchMetrics.INJECTOR_URLS_FILTERED_TOTAL)
+          .getValue();
+      long urlsMerged = job.getCounters()
+          .findCounter(NutchMetrics.GROUP_INJECTOR,
+              NutchMetrics.INJECTOR_URLS_MERGED_TOTAL)
+          .getValue();
+      long urlsPurged404 = job.getCounters()
+          .findCounter(NutchMetrics.GROUP_INJECTOR,
+              NutchMetrics.INJECTOR_URLS_PURGED_404_TOTAL)
+          .getValue();
+      long urlsPurgedFilter = job.getCounters()
+          .findCounter(NutchMetrics.GROUP_INJECTOR,
+              NutchMetrics.INJECTOR_URLS_PURGED_FILTER_TOTAL)
+          .getValue();
+      LOG.info("Injector: Total urls rejected by filters: {}", urlsFiltered);
+      LOG.info(
+          "Injector: Total urls injected after normalization and filtering: {} (unique URLs: {})",
+          urlsInjected, urlsInjectedUniq);
+      LOG.info("Injector: Total urls injected but already in CrawlDb: {}",
+          urlsMerged);
+      LOG.info("Injector: Total new urls injected: {}",
+          (urlsInjectedUniq - urlsMerged));
+      if (filterNormalizeAll) {
+        LOG.info("Injector: Total urls removed from CrawlDb by filters: {}",
+            urlsPurgedFilter);
+      }
+      if (conf.getBoolean(CrawlDb.CRAWLDB_PURGE_404, false)) {
+        LOG.info(
+            "Injector: Total urls with status gone removed from CrawlDb (db.update.purge.404): {}",
+            urlsPurged404);
+      }
+
+      stopWatch.stop();
+      LOG.info("Injector: finished, elapsed: {} ms",
+          stopWatch.getTime(TimeUnit.MILLISECONDS));
     }
   }
 

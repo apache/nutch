@@ -17,6 +17,7 @@
 package org.apache.nutch.crawl;
 
 import org.apache.hadoop.conf.Configuration;
+import org.apache.hadoop.fs.FileStatus;
 import org.apache.hadoop.fs.FileSystem;
 import org.apache.hadoop.fs.Path;
 import org.apache.hadoop.io.MapFile;
@@ -30,13 +31,17 @@ import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.IOException;
 import java.lang.invoke.MethodHandles;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.TreeSet;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class TestCrawlDbMerger {
   private static final Logger LOG = LoggerFactory
@@ -140,6 +145,46 @@ public class TestCrawlDbMerger {
     }
     reader.close();
     fs.delete(testDir, true);
+  }
+
+  /**
+   * The lock file must be removed after a successful merge.
+   */
+  @Test
+  public void testLockRemovedOnSuccess() throws Exception {
+    Path crawldb1 = new Path(testDir, "crawldb1");
+    Path output = new Path(testDir, "output");
+    createCrawlDb(conf, fs, crawldb1, init1, cd1);
+    CrawlDbMerger merger = new CrawlDbMerger(conf);
+    merger.merge(output, new Path[] { crawldb1 }, false, false);
+    assertFalse(fs.exists(new Path(output, CrawlDb.LOCK_NAME)),
+        "Lock file should be removed after a successful merge");
+  }
+
+  /**
+   * NUTCH-3080: if the CrawlDb installation fails after the merge job
+   * succeeded, the CrawlDb may be incomplete or damaged. The lock file and the
+   * merged (temporary) CrawlDb must be kept to allow for a manual cleanup.
+   */
+  @Test
+  public void testLockKeptIfInstallFails() throws Exception {
+    Path crawldb1 = new Path(testDir, "crawldb1");
+    Path output = new Path(testDir, "output");
+    createCrawlDb(conf, fs, crawldb1, init1, cd1);
+    // The installation renames the backup old/ to old.old/: a regular file
+    // old.old makes the rename and thus the installation fail.
+    fs.mkdirs(new Path(output, CrawlDb.CURRENT_NAME));
+    fs.mkdirs(new Path(output, "old"));
+    fs.createNewFile(new Path(output, "old.old"));
+    CrawlDbMerger merger = new CrawlDbMerger(conf);
+    assertThrows(IOException.class,
+        () -> merger.merge(output, new Path[] { crawldb1 }, false, false),
+        "Merge should fail if the CrawlDb cannot be installed");
+    assertTrue(fs.exists(new Path(output, CrawlDb.LOCK_NAME)),
+        "Lock file should be kept if the CrawlDb installation failed");
+    FileStatus[] tempCrawlDbs = fs.globStatus(new Path(output, "merge-*"));
+    assertEquals(1, tempCrawlDbs.length,
+        "Job output should be kept if the CrawlDb installation failed");
   }
 
   private void createCrawlDb(Configuration config, FileSystem fs, Path crawldb,
