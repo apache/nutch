@@ -16,9 +16,9 @@
  */
 package org.apache.nutch.parse.tika;
 
-import java.io.FileInputStream;
-import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import org.apache.nutch.parse.ParseException;
 import org.apache.nutch.protocol.ProtocolException;
@@ -64,18 +64,9 @@ public class TestOOParser extends TikaParserTest {
   public TestOOParser() {
     try {
       // read the test string
-      FileInputStream fis = new FileInputStream(sampleDir + fileSeparator
-          + sampleText);
-      StringBuffer sb = new StringBuffer();
-      int len = 0;
-      InputStreamReader isr = new InputStreamReader(fis,
+      expectedText = new String(
+          Files.readAllBytes(Path.of(sampleDir, sampleText)),
           StandardCharsets.UTF_8);
-      char[] buf = new char[1024];
-      while ((len = isr.read(buf)) > 0) {
-        sb.append(buf, 0, len);
-      }
-      isr.close();
-      expectedText = sb.toString();
       // normalize space
       expectedText = expectedText.replaceAll("[ \t\r\n]+", " ");
     } catch (Exception e) {
