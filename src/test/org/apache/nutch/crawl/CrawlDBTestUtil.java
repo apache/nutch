@@ -49,6 +49,10 @@ import org.apache.hadoop.mapreduce.Reducer;
 import org.apache.hadoop.mapreduce.Reducer.Context;
 import org.apache.hadoop.mapreduce.TaskAttemptID;
 import org.apache.hadoop.security.Credentials;
+import org.apache.nutch.metadata.Metadata;
+import org.apache.nutch.parse.Outlink;
+import org.apache.nutch.parse.ParseData;
+import org.apache.nutch.parse.ParseStatus;
 import org.eclipse.jetty.server.Server;
 import org.eclipse.jetty.server.ServerConnector;
 import org.eclipse.jetty.server.handler.ContextHandler;
@@ -101,6 +105,33 @@ public class CrawlDBTestUtil {
       writer.append(new Text(row.url), row.datum);
     }
     writer.close();
+  }
+
+  /**
+   * Creates the parse data of a segment with a single page.
+   *
+   * @param conf
+   *          configuration to use
+   * @param segment
+   *          path of the segment
+   * @param from
+   *          URL of the page
+   * @param to
+   *          URL of the only link on this page
+   * @throws IOException
+   *           if the parse data cannot be written
+   */
+  public static void createParseData(@NonNull Configuration conf,
+      @NonNull Path segment, @NonNull String from, @NonNull String to)
+      throws IOException {
+    try (MapFile.Writer writer = new MapFile.Writer(conf,
+        new Path(new Path(segment, ParseData.DIR_NAME), "part-r-00000"),
+        MapFile.Writer.keyClass(Text.class),
+        SequenceFile.Writer.valueClass(ParseData.class))) {
+      writer.append(new Text(from),
+          new ParseData(ParseStatus.STATUS_SUCCESS, "title",
+              new Outlink[] { new Outlink(to, "anchor") }, new Metadata()));
+    }
   }
 
   /** {@link Context} to collect all values in a {@link List} */

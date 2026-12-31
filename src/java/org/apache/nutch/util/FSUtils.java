@@ -31,7 +31,8 @@ public class FSUtils {
   /**
    * Replaces the current path with the new path and if set removes the old
    * path. If removeOld is set to false then the old path will be set to the
-   * name current.old.
+   * name current.old. If one of the paths cannot be renamed, nothing is
+   * removed.
    *
    * @param fs
    *          The FileSystem.
@@ -51,13 +52,35 @@ public class FSUtils {
     // rename any current path to old
     Path old = new Path(current + ".old");
     if (fs.exists(current)) {
-      fs.rename(current, old);
+      rename(fs, current, old);
     }
 
     // rename the new path to current and remove the old path if needed
-    fs.rename(replacement, current);
+    rename(fs, replacement, current);
     if (fs.exists(old) && removeOld) {
       fs.delete(old, true);
+    }
+  }
+
+  /**
+   * Renames a path. Unlike {@link FileSystem#rename(Path, Path)}, which may
+   * return false, this method always throws an exception if the path cannot be
+   * renamed.
+   *
+   * @param fs
+   *          The FileSystem.
+   * @param src
+   *          The path to be renamed.
+   * @param dst
+   *          The new path.
+   *
+   * @throws IOException
+   *           If the path cannot be renamed.
+   */
+  public static void rename(FileSystem fs, Path src, Path dst)
+      throws IOException {
+    if (!fs.rename(src, dst)) {
+      throw new IOException("Failed to rename " + src + " to " + dst);
     }
   }
 

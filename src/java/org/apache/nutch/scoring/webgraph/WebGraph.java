@@ -622,18 +622,16 @@ public class WebGraph extends Configured implements Tool {
         NutchJob.cleanupAfterFailure(tempOutlinkDb, lock, fs);
         throw new RuntimeException(message);
       }
-      LOG.info("OutlinkDb: installing {}", outlinkDb);
-      FSUtils.replace(fs, oldOutlinkDb, outlinkDb, true);
-      FSUtils.replace(fs, outlinkDb, tempOutlinkDb, true);
-      if (!preserveBackup && fs.exists(oldOutlinkDb))
-        fs.delete(oldOutlinkDb, true);
-      LOG.info("OutlinkDb: finished");
     } catch (IOException | InterruptedException | ClassNotFoundException e) {
       LOG.error("OutlinkDb failed:", e);
       // remove lock file and and temporary directory if an error occurs
       NutchJob.cleanupAfterFailure(tempOutlinkDb, lock, fs);
       throw e;
     }
+
+    LOG.info("OutlinkDb: installing {}", outlinkDb);
+    install(fs, outlinkDb, tempOutlinkDb, oldOutlinkDb, preserveBackup, lock);
+    LOG.info("OutlinkDb: finished");
 
     // inlink and temp link database paths
     Path inlinkDb = new Path(webGraphDb, INLINK_DIR);
@@ -668,15 +666,16 @@ public class WebGraph extends Configured implements Tool {
         NutchJob.cleanupAfterFailure(tempInlinkDb, lock, fs);
         throw new RuntimeException(message);
       }
-      LOG.info("InlinkDb: installing {}", inlinkDb);
-      FSUtils.replace(fs, inlinkDb, tempInlinkDb, true);
-      LOG.info("InlinkDb: finished");
     } catch (IOException | InterruptedException | ClassNotFoundException e) {
       LOG.error("InlinkDb failed:", e);
       // remove lock file and and temporary directory if an error occurs
       NutchJob.cleanupAfterFailure(tempInlinkDb, lock, fs);
       throw e;
     }
+
+    LOG.info("InlinkDb: installing {}", inlinkDb);
+    install(fs, inlinkDb, tempInlinkDb, null, false, lock);
+    LOG.info("InlinkDb: finished");
 
     // node and temp node database paths
     Path nodeDb = new Path(webGraphDb, NODE_DIR);
@@ -713,9 +712,6 @@ public class WebGraph extends Configured implements Tool {
         NutchJob.cleanupAfterFailure(tempNodeDb, lock, fs);
         throw new RuntimeException(message);
       }
-      LOG.info("NodeDb: installing {}", nodeDb);
-      FSUtils.replace(fs, nodeDb, tempNodeDb, true);
-      LOG.info("NodeDb: finished");
     } catch (IOException | InterruptedException | ClassNotFoundException e) {
       LOG.error("NodeDb failed:", e);
       // remove lock file and and temporary directory if an error occurs
@@ -723,12 +719,53 @@ public class WebGraph extends Configured implements Tool {
       throw e;
     }
 
+    LOG.info("NodeDb: installing {}", nodeDb);
+    install(fs, nodeDb, tempNodeDb, null, false, lock);
+    LOG.info("NodeDb: finished");
+
     // remove the lock file for the webgraph
     LockUtil.removeLockFile(fs, lock);
 
     stopWatch.stop();
     LOG.info("WebGraphDb: finished, elapsed: {} ms", stopWatch.getTime(
         TimeUnit.MILLISECONDS));
+  }
+
+  /**
+   * Replaces one of the WebGraph databases by the output of a job. If this
+   * fails, the lock file and the job output are kept (NUTCH-3263).
+   *
+   * @param fs
+   *          the file system
+   * @param db
+   *          the database to be replaced
+   * @param output
+   *          the output of the job
+   * @param backup
+   *          where to move the replaced database, or null if there is no such
+   *          place
+   * @param preserveBackup
+   *          whether to keep the replaced database there
+   * @param lock
+   *          the lock file of the WebGraph
+   * @throws IOException
+   *           if the database cannot be replaced
+   */
+  private static void install(FileSystem fs, Path db, Path output, Path backup,
+      boolean preserveBackup, Path lock) throws IOException {
+    try {
+      if (backup != null) {
+        FSUtils.replace(fs, backup, db, true);
+      }
+      FSUtils.replace(fs, db, output, true);
+      if (backup != null && !preserveBackup && fs.exists(backup)) {
+        fs.delete(backup, true);
+      }
+    } catch (IOException e) {
+      LOG.error(
+          NutchJob.getInstallFailureLogMessage("WebGraph", output, db, lock));
+      throw e;
+    }
   }
 
   public static void main(String[] args) throws Exception {

@@ -49,6 +49,7 @@ import org.apache.nutch.net.URLFilters;
 import org.apache.nutch.net.URLNormalizers;
 import org.apache.nutch.parse.Outlink;
 import org.apache.nutch.parse.ParseData;
+import org.apache.nutch.util.FSUtils;
 import org.apache.nutch.util.HadoopFSUtil;
 import org.apache.nutch.util.LockUtil;
 import org.apache.nutch.util.NutchConfiguration;
@@ -259,7 +260,13 @@ public class LinkDb extends NutchTool implements Tool {
       }
       fs.delete(newLinkDb, true);
     }
-    LinkDb.install(job, linkDb);
+    try {
+      LinkDb.install(job, linkDb);
+    } catch (IOException e) {
+      LOG.error(NutchJob.getInstallFailureLogMessage("LinkDb",
+          FileOutputFormat.getOutputPath(job), linkDb, lock));
+      throw e;
+    }
 
     stopWatch.stop();
     LOG.info("LinkDb: finished, elapsed: {} ms", stopWatch.getTime(
@@ -313,10 +320,10 @@ public class LinkDb extends NutchTool implements Tool {
     if (fs.exists(current)) {
       if (fs.exists(old))
         fs.delete(old, true);
-      fs.rename(current, old);
+      FSUtils.rename(fs, current, old);
     }
     fs.mkdirs(linkDb);
-    fs.rename(newLinkDb, current);
+    FSUtils.rename(fs, newLinkDb, current);
     if (fs.exists(old))
       fs.delete(old, true);
     LockUtil.removeLockFile(fs, new Path(linkDb, LOCK_NAME));

@@ -24,11 +24,16 @@ import org.apache.hadoop.io.MapFile;
 import org.apache.hadoop.io.SequenceFile;
 import org.apache.hadoop.io.SequenceFile.Reader.Option;
 import org.apache.hadoop.io.Text;
+import org.apache.hadoop.mapreduce.Job;
 import org.apache.nutch.crawl.CrawlDBTestUtil.URLCrawlDatum;
 import org.apache.nutch.hostdb.HostDatum;
+import org.apache.nutch.util.FaultyFileSystem;
+import org.apache.nutch.util.FaultyFileSystem.Fault;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -39,8 +44,10 @@ import java.util.HashMap;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -361,6 +368,72 @@ public class TestGenerator {
 
     assertEquals(numValidURLs, fetchList.size(),
         "Size of fetch list does not fit");
+  }
+
+  /**
+   * Creates a CrawlDb for the tests with generate.update.crawldb.
+   */
+  private void prepareUpdate() throws Exception {
+    ArrayList<URLCrawlDatum> list = new ArrayList<>();
+    list.add(createURLCrawlDatum("http://www.example.com/", 1, 1));
+    createCrawlDB(list);
+    conf.setBoolean(Generator.GENERATE_UPDATE_CRAWLDB, true);
+    conf.set("mapreduce.cluster.temp.dir", testdir + "/tmp");
+    // speed up the tests: ask more often whether a job is finished
+    conf.setInt(Job.PROGRESS_MONITOR_POLL_INTERVAL_KEY, 20);
+  }
+
+  /** The selected items are always deleted, the updated CrawlDb not always. */
+  private void assertUpdatedCrawlDbs(int expected) throws IOException {
+    assertEquals(expected,
+        fs.globStatus(new Path(dbDir, "generate-temp-*")).length);
+    assertEquals(0,
+        fs.globStatus(new Path(testdir, "tmp/generate-temp-*")).length);
+  }
+
+  @Test
+  public void testUpdateCrawlDb() throws Exception {
+    prepareUpdate();
+    assertNotNull(generateFetchlist(1, conf, false));
+    assertTrue(fs.exists(new Path(dbDir, "current/part-r-00000")));
+    assertTrue(fs.exists(new Path(dbDir, "old/part-r-00000")));
+    assertUpdatedCrawlDbs(0);
+    assertFalse(fs.exists(new Path(dbDir, CrawlDb.LOCK_NAME)),
+        "Lock file should be removed after success");
+  }
+
+  /**
+   * NUTCH-3263: if the installation of the updated CrawlDb fails, the CrawlDb
+   * may be incomplete. The lock file and the updated CrawlDb must be kept.
+   */
+  @ParameterizedTest
+  @CsvSource({ "RENAME_THROWS, old", "RENAME_THROWS, current",
+      "RENAME_RETURNS_FALSE, old", "RENAME_RETURNS_FALSE, current" })
+  public void testLockKeptIfInstallFails(Fault fault, String target)
+      throws Exception {
+    prepareUpdate();
+    Configuration faulty = FaultyFileSystem.configure(conf, fault,
+        "/crawldb/" + target + "$");
+    assertThrows(IOException.class, () -> generateFetchlist(1, faulty, false));
+    assertTrue(fs.exists(new Path(dbDir, CrawlDb.LOCK_NAME)),
+        "Lock file should be kept if the installation failed");
+    assertUpdatedCrawlDbs(1);
+    assertTrue(
+        fs.exists(new Path(dbDir, target.equals("old") ? "current" : "old")),
+        "Former CrawlDb should be kept if the installation failed");
+  }
+
+  @Test
+  public void testLockRemovedIfUpdateJobFails() throws Exception {
+    prepareUpdate();
+    Configuration faulty = FaultyFileSystem.configure(conf, Fault.CREATE_THROWS,
+        "/crawldb/generate-temp-");
+    assertThrows(RuntimeException.class,
+        () -> generateFetchlist(1, faulty, false));
+    assertFalse(fs.exists(new Path(dbDir, CrawlDb.LOCK_NAME)),
+        "Lock file should be removed if the job fails");
+    assertUpdatedCrawlDbs(0);
+    assertTrue(fs.exists(new Path(dbDir, "current/part-r-00000")));
   }
 
   /**

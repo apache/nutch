@@ -40,6 +40,7 @@ import org.apache.hadoop.mapreduce.lib.input.SequenceFileInputFormat;
 import org.apache.hadoop.util.StringUtils;
 import org.apache.hadoop.util.Tool;
 import org.apache.hadoop.util.ToolRunner;
+import org.apache.nutch.util.FSUtils;
 import org.apache.nutch.util.NutchConfiguration;
 import org.apache.nutch.util.NutchJob;
 
@@ -133,8 +134,8 @@ public class LinkDbMerger extends Configured implements Tool {
     }
     FileSystem fs = output.getFileSystem(getConf());
     fs.mkdirs(output);
-    fs.rename(FileOutputFormat.getOutputPath(job), new Path(output,
-        LinkDb.CURRENT_NAME));
+    FSUtils.rename(fs, FileOutputFormat.getOutputPath(job),
+        new Path(output, LinkDb.CURRENT_NAME));
 
     stopWatch.stop();
     LOG.info("LinkDb merge: finished, elapsed: {} ms",

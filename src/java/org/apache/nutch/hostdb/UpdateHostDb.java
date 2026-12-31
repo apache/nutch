@@ -16,6 +16,7 @@
  */
 package org.apache.nutch.hostdb;
 
+import java.io.IOException;
 import java.lang.invoke.MethodHandles;
 import java.util.Random;
 import java.util.concurrent.TimeUnit;
@@ -90,9 +91,6 @@ public class UpdateHostDb extends Configured implements Tool {
 
     // lock an existing hostdb to prevent multiple simultaneous updates
     Path lock = new Path(hostDb, LOCK_NAME);
-    if (!fs.exists(current)) {
-      fs.mkdirs(current);
-    }
     LockUtil.createLockFile(fs, lock, false);
 
     MultipleInputs.addInputPath(job, current, SequenceFileInputFormat.class);
@@ -130,6 +128,11 @@ public class UpdateHostDb extends Configured implements Tool {
     conf.setClassLoader(Thread.currentThread().getContextClassLoader());
 
     try {
+      // create current/ only if the lock is held: if it is missing after a
+      // failed installation, an empty one would get in the way of restoring it
+      if (!fs.exists(current)) {
+        fs.mkdirs(current);
+      }
       boolean success = job.waitForCompletion(true);
       if (!success) {
         String message = NutchJob.getJobFailureLogMessage("UpdateHostDb", job);
@@ -137,14 +140,22 @@ public class UpdateHostDb extends Configured implements Tool {
         NutchJob.cleanupAfterFailure(tempHostDb, lock, fs);
         throw new RuntimeException(message);
       }
+    } catch (Exception e) {
+      LOG.error("UpdateHostDb job failed: {}", e.getMessage());
+      NutchJob.cleanupAfterFailure(tempHostDb, lock, fs);
+      throw e;
+    }
 
+    // install the new HostDb: the lock file and the job output are kept if the
+    // installation failed (NUTCH-3263)
+    try {
       FSUtils.replace(fs, old, current, true);
       FSUtils.replace(fs, current, tempHostDb, true);
 
       if (!preserveBackup && fs.exists(old)) fs.delete(old, true);
-    } catch (Exception e) {
-      LOG.error("UpdateHostDb job failed: {}", e.getMessage());
-      NutchJob.cleanupAfterFailure(tempHostDb, lock, fs);
+    } catch (IOException e) {
+      LOG.error(NutchJob.getInstallFailureLogMessage("HostDb", tempHostDb,
+          hostDb, lock));
       throw e;
     }
 

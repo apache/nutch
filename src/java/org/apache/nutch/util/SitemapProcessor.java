@@ -46,6 +46,7 @@ import org.apache.hadoop.util.StringUtils;
 import org.apache.hadoop.util.Tool;
 import org.apache.hadoop.util.ToolRunner;
 import org.apache.nutch.crawl.CrawlDatum;
+import org.apache.nutch.crawl.CrawlDb;
 import org.apache.nutch.hostdb.HostDatum;
 import org.apache.nutch.metrics.ErrorTracker;
 import org.apache.nutch.metrics.NutchMetrics;
@@ -444,15 +445,11 @@ public class SitemapProcessor extends Configured implements Tool {
     LOG.info("SitemapProcessor: starting");
 
     FileSystem fs = crawldb.getFileSystem(getConf());
-    Path old = new Path(crawldb, "old");
     Path current = new Path(crawldb, "current");
     Path tempCrawlDb = new Path(crawldb, "crawldb-" + Integer.toString(new Random().nextInt(Integer.MAX_VALUE)));
 
     // lock an existing crawldb to prevent multiple simultaneous updates
     Path lock = new Path(crawldb, LOCK_NAME);
-    if (!fs.exists(current))
-      fs.mkdirs(current);
-
     LockUtil.createLockFile(fs, lock, false);
 
     Configuration conf = getConf();
@@ -490,6 +487,11 @@ public class SitemapProcessor extends Configured implements Tool {
     job.setReducerClass(SitemapReducer.class);
 
     try {
+      // create current/ only if the lock is held: if it is missing after a
+      // failed installation, an empty one would get in the way of restoring it
+      if (!fs.exists(current)) {
+        fs.mkdirs(current);
+      }
       boolean success = job.waitForCompletion(true);
       if (!success) {
         String message = NutchJob.getJobFailureLogMessage("SitemapProcessor",
@@ -499,36 +501,31 @@ public class SitemapProcessor extends Configured implements Tool {
         // throw exception so that calling routine can exit with error
         throw new RuntimeException(message);
       }
-
-      boolean preserveBackup = conf.getBoolean("db.preserve.backup", true);
-      if (!preserveBackup && fs.exists(old))
-        fs.delete(old, true);
-      else
-        FSUtils.replace(fs, old, current, true);
-
-      FSUtils.replace(fs, current, tempCrawlDb, true);
-      LockUtil.removeLockFile(fs, lock);
-
-      long filteredRecords = job.getCounters().findCounter(NutchMetrics.GROUP_SITEMAP, NutchMetrics.SITEMAP_FILTERED_RECORDS_TOTAL).getValue();
-      long fromHostname = job.getCounters().findCounter(NutchMetrics.GROUP_SITEMAP, NutchMetrics.SITEMAP_FROM_HOSTNAME_TOTAL).getValue();
-      long fromSeeds = job.getCounters().findCounter(NutchMetrics.GROUP_SITEMAP, NutchMetrics.SITEMAP_SEEDS_TOTAL).getValue();
-      long failedFetches = job.getCounters().findCounter(NutchMetrics.GROUP_SITEMAP, NutchMetrics.SITEMAP_FAILED_FETCHES_TOTAL).getValue();
-      long newSitemapEntries = job.getCounters().findCounter(NutchMetrics.GROUP_SITEMAP, NutchMetrics.SITEMAP_NEW_ENTRIES_TOTAL).getValue();
-
-      LOG.info("SitemapProcessor: Total records rejected by filters: {}", filteredRecords);
-      LOG.info("SitemapProcessor: Total sitemaps from host name: {}", fromHostname);
-      LOG.info("SitemapProcessor: Total sitemaps from seed urls: {}", fromSeeds);
-      LOG.info("SitemapProcessor: Total failed sitemap fetches: {}", failedFetches);
-      LOG.info("SitemapProcessor: Total new sitemap entries added: {}", newSitemapEntries);
-
-      stopWatch.stop();
-      LOG.info("SitemapProcessor: finished, elapsed: {} ms", stopWatch.getTime(
-          TimeUnit.MILLISECONDS));
     } catch (IOException | InterruptedException | ClassNotFoundException e) {
       LOG.error("SitemapProcessor_{}", crawldb.toString(), e);
       NutchJob.cleanupAfterFailure(tempCrawlDb, lock, fs);
       throw e;
     }
+
+    // install the new CrawlDb: the lock file is removed after a successful
+    // installation but kept if the installation failed (NUTCH-3263)
+    CrawlDb.install(job, crawldb);
+
+    long filteredRecords = job.getCounters().findCounter(NutchMetrics.GROUP_SITEMAP, NutchMetrics.SITEMAP_FILTERED_RECORDS_TOTAL).getValue();
+    long fromHostname = job.getCounters().findCounter(NutchMetrics.GROUP_SITEMAP, NutchMetrics.SITEMAP_FROM_HOSTNAME_TOTAL).getValue();
+    long fromSeeds = job.getCounters().findCounter(NutchMetrics.GROUP_SITEMAP, NutchMetrics.SITEMAP_SEEDS_TOTAL).getValue();
+    long failedFetches = job.getCounters().findCounter(NutchMetrics.GROUP_SITEMAP, NutchMetrics.SITEMAP_FAILED_FETCHES_TOTAL).getValue();
+    long newSitemapEntries = job.getCounters().findCounter(NutchMetrics.GROUP_SITEMAP, NutchMetrics.SITEMAP_NEW_ENTRIES_TOTAL).getValue();
+
+    LOG.info("SitemapProcessor: Total records rejected by filters: {}", filteredRecords);
+    LOG.info("SitemapProcessor: Total sitemaps from host name: {}", fromHostname);
+    LOG.info("SitemapProcessor: Total sitemaps from seed urls: {}", fromSeeds);
+    LOG.info("SitemapProcessor: Total failed sitemap fetches: {}", failedFetches);
+    LOG.info("SitemapProcessor: Total new sitemap entries added: {}", newSitemapEntries);
+
+    stopWatch.stop();
+    LOG.info("SitemapProcessor: finished, elapsed: {} ms", stopWatch.getTime(
+        TimeUnit.MILLISECONDS));
   }
 
   public static void main(String[] args) throws Exception {

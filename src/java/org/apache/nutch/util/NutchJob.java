@@ -36,6 +36,13 @@ public class NutchJob extends Job {
 
   private static final String JOB_FAILURE_LOG_FORMAT = "%s job did not succeed, job id: %s, job status: %s, reason: %s";
 
+  private static final String INSTALL_FAILURE_LOG_FORMAT = "Failed to install the new %1$s %2$s in %3$s."
+      + " The %1$s may be incomplete or damaged! If the lock file %4$s still"
+      + " exists, it is kept on purpose to prevent further updates. Remove it"
+      + " only after you have inspected the %1$s (the current data, the backup"
+      + " in old/ or *.old and, if it still exists, the new data) and, if"
+      + " necessary, repaired or restored it.";
+
   /**
    * @deprecated Use {@link Job#getInstance(Configuration)} or
    *             {@link Job#getInstance(Configuration, String)} instead. This
@@ -120,6 +127,26 @@ public class NutchJob extends Job {
           job.getStatus().getFailureInfo());
     }
     return "";
+  }
+
+  /**
+   * Method to return the log message if a job succeeded, but its output could
+   * not be installed. To be used by tools which keep the lock file then.
+   *
+   * @param name
+   *          Name of the database, for example "CrawlDb"
+   * @param output
+   *          Output of the job
+   * @param db
+   *          The database which should be replaced
+   * @param lock
+   *          Lock file of the database
+   * @return log message which says how to proceed
+   */
+  public static String getInstallFailureLogMessage(String name, Path output,
+      Path db, Path lock) {
+    return String.format(Locale.ROOT, INSTALL_FAILURE_LOG_FORMAT, name, output,
+        db, lock);
   }
 
 }

@@ -1705,11 +1705,19 @@ public class Generator extends NutchTool implements Tool {
           NutchJob.cleanupAfterFailure(tempDir2, lock, fs);
           throw new RuntimeException(message);
         }
-        CrawlDb.install(job, dbDir);
       } catch (IOException | InterruptedException | ClassNotFoundException e) {
         LOG.error("Generator job failed: {}", e.getMessage());
         NutchJob.cleanupAfterFailure(tempDir, lock, fs);
         NutchJob.cleanupAfterFailure(tempDir2, lock, fs);
+        throw e;
+      }
+
+      try {
+        CrawlDb.install(job, dbDir);
+      } catch (IOException e) {
+        // keep the lock file and the updated CrawlDb (NUTCH-3263)
+        LOG.error("Generator failed to update the CrawlDb: {}", e.getMessage());
+        NutchJob.cleanupAfterFailure(tempDir, fs);
         throw e;
       }
 

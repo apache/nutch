@@ -23,6 +23,8 @@ import org.apache.hadoop.io.MapFile;
 import org.apache.hadoop.io.MapFile.Writer.Option;
 import org.apache.hadoop.io.SequenceFile;
 import org.apache.hadoop.io.Text;
+import org.apache.nutch.util.FaultyFileSystem;
+import org.apache.nutch.util.FaultyFileSystem.Fault;
 import org.apache.nutch.util.NutchConfiguration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,13 +32,16 @@ import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.IOException;
 import java.lang.invoke.MethodHandles;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.TreeMap;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class TestLinkDbMerger {
@@ -136,6 +141,24 @@ public class TestLinkDbMerger {
     }
     reader.close();
     fs.delete(testDir, true);
+  }
+
+  /**
+   * NUTCH-3264: if the merged LinkDb cannot be moved to current/, the file
+   * system may return false instead of throwing an exception.
+   */
+  @Test
+  public void testFailIfLinkDbNotRenamed() throws Exception {
+    Path linkdb1 = new Path(testDir, "linkdb1");
+    Path output = new Path(testDir, "output");
+    createLinkDb(conf, fs, linkdb1, init1);
+    LinkDbMerger merger = new LinkDbMerger(FaultyFileSystem.configure(conf,
+        Fault.RENAME_RETURNS_FALSE, "/current$"));
+    assertThrows(IOException.class,
+        () -> merger.merge(output, new Path[] { linkdb1 }, false, false));
+    assertEquals(1,
+        fs.globStatus(new Path(output, "merge-*/part-r-00000")).length,
+        "Merged LinkDb should be kept if it cannot be renamed");
   }
 
   private void createLinkDb(Configuration config, FileSystem fs, Path linkdb,
