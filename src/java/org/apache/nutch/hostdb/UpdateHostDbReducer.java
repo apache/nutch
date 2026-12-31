@@ -391,7 +391,11 @@ public class UpdateHostDbReducer
     for (Map.Entry<String, TDigest> entry : tdigests.entrySet()) {
       // Emit all percentiles
       for (int i = 0; i < percentiles.length; i++) {
-        hostDatum.getMetaData().put(new Text("pct" + Long.toString(percentiles[i]) + "." + entry.getKey()), new FloatWritable((float)entry.getValue().quantile(0.5)));
+        hostDatum.getMetaData().put(
+            new Text(
+                "pct" + Long.toString(percentiles[i]) + "." + entry.getKey()),
+            new FloatWritable(
+                (float) entry.getValue().quantile(percentiles[i] / 100.0)));
       }
     }
     for (Map.Entry<String, Float> entry : minimums.entrySet()) {
