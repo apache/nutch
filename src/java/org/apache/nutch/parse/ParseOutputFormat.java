@@ -16,6 +16,7 @@
  */
 package org.apache.nutch.parse;
 
+import java.io.Closeable;
 import java.io.IOException;
 import java.lang.invoke.MethodHandles;
 import java.net.MalformedURLException;
@@ -29,6 +30,7 @@ import java.util.Map.Entry;
 import org.apache.hadoop.conf.Configuration;
 import org.apache.hadoop.fs.FileSystem;
 import org.apache.hadoop.fs.Path;
+import org.apache.hadoop.io.IOUtils;
 import org.apache.hadoop.io.MapFile;
 import org.apache.hadoop.io.MapFile.Writer.Option;
 import org.apache.hadoop.io.MapWritable;
@@ -179,43 +181,51 @@ public class ParseOutputFormat extends OutputFormat<Text, Parse> {
     final String[] parseMDtoCrawlDB = conf.get("db.parsemeta.to.crawldb", "")
         .split(" *, *");
 
-    // textOut Options
-    final MapFile.Writer textOut;
-    if (storeText) {
-      Option tKeyClassOpt = MapFile.Writer.keyClass(Text.class);
-      org.apache.hadoop.io.SequenceFile.Writer.Option tValClassOpt = SequenceFile.Writer
-          .valueClass(ParseText.class);
-      org.apache.hadoop.io.SequenceFile.Writer.Option tProgressOpt = SequenceFile.Writer
-          .progressable(context);
-      org.apache.hadoop.io.SequenceFile.Writer.Option tCompOpt = SequenceFile.Writer
-          .compression(CompressionType.RECORD);
-
-      textOut = new MapFile.Writer(conf, text, tKeyClassOpt, tValClassOpt,
-          tCompOpt, tProgressOpt);
-    } else {
-      textOut = null;
-    }
-
-    // dataOut Options
-    Option dKeyClassOpt = MapFile.Writer.keyClass(Text.class);
-    org.apache.hadoop.io.SequenceFile.Writer.Option dValClassOpt = SequenceFile.Writer.valueClass(ParseData.class);
-    org.apache.hadoop.io.SequenceFile.Writer.Option dProgressOpt = SequenceFile.Writer.progressable(context);
-    org.apache.hadoop.io.SequenceFile.Writer.Option dCompOpt = SequenceFile.Writer.compression(compType);
-
-    final MapFile.Writer dataOut = new MapFile.Writer(conf, data,
-        dKeyClassOpt, dValClassOpt, dCompOpt, dProgressOpt);
-
-    final SequenceFile.Writer crawlOut = SequenceFile.createWriter(conf, SequenceFile.Writer.file(crawl),
-        SequenceFile.Writer.keyClass(Text.class),
-        SequenceFile.Writer.valueClass(CrawlDatum.class),
-        SequenceFile.Writer.bufferSize(fs.getConf().getInt("io.file.buffer.size",4096)),
-        SequenceFile.Writer.replication(fs.getDefaultReplication(crawl)),
-        SequenceFile.Writer.blockSize(1073741824),
-        SequenceFile.Writer.compression(compType, new DefaultCodec()),
-        SequenceFile.Writer.progressable(context),
-        SequenceFile.Writer.metadata(new Metadata()));
-
     return new RecordWriter<Text, Parse>() {
+      private MapFile.Writer textOut;
+      private MapFile.Writer dataOut;
+      private SequenceFile.Writer crawlOut;
+
+      {
+        try {
+          // textOut Options
+          if (storeText) {
+            Option tKeyClassOpt = MapFile.Writer.keyClass(Text.class);
+            org.apache.hadoop.io.SequenceFile.Writer.Option tValClassOpt = SequenceFile.Writer
+                .valueClass(ParseText.class);
+            org.apache.hadoop.io.SequenceFile.Writer.Option tProgressOpt = SequenceFile.Writer
+                .progressable(context);
+            org.apache.hadoop.io.SequenceFile.Writer.Option tCompOpt = SequenceFile.Writer
+                .compression(CompressionType.RECORD);
+
+            textOut = new MapFile.Writer(conf, text, tKeyClassOpt, tValClassOpt,
+                tCompOpt, tProgressOpt);
+          }
+
+          // dataOut Options
+          Option dKeyClassOpt = MapFile.Writer.keyClass(Text.class);
+          org.apache.hadoop.io.SequenceFile.Writer.Option dValClassOpt = SequenceFile.Writer.valueClass(ParseData.class);
+          org.apache.hadoop.io.SequenceFile.Writer.Option dProgressOpt = SequenceFile.Writer.progressable(context);
+          org.apache.hadoop.io.SequenceFile.Writer.Option dCompOpt = SequenceFile.Writer.compression(compType);
+
+          dataOut = new MapFile.Writer(conf, data,
+              dKeyClassOpt, dValClassOpt, dCompOpt, dProgressOpt);
+
+          crawlOut = SequenceFile.createWriter(conf, SequenceFile.Writer.file(crawl),
+              SequenceFile.Writer.keyClass(Text.class),
+              SequenceFile.Writer.valueClass(CrawlDatum.class),
+              SequenceFile.Writer.bufferSize(fs.getConf().getInt("io.file.buffer.size",4096)),
+              SequenceFile.Writer.replication(fs.getDefaultReplication(crawl)),
+              SequenceFile.Writer.blockSize(1073741824),
+              SequenceFile.Writer.compression(compType, new DefaultCodec()),
+              SequenceFile.Writer.progressable(context),
+              SequenceFile.Writer.metadata(new Metadata()));
+        } catch (IOException | RuntimeException e) {
+          // close() is never called if opening fails
+          IOUtils.cleanupWithLogger(LOG, dataOut, textOut);
+          throw e;
+        }
+      }
 
       @Override
       public void write(Text key, Parse parse) throws IOException {
@@ -377,10 +387,13 @@ public class ParseOutputFormat extends OutputFormat<Text, Parse> {
 
       @Override
       public void close(TaskAttemptContext context) throws IOException {
-        if (textOut != null)
-          textOut.close();
-        dataOut.close();
-        crawlOut.close();
+        // every writer is closed, even if closing another one fails; resources
+        // are closed in reverse order of declaration
+        try (Closeable crawlCloser = crawlOut;
+            Closeable dataCloser = dataOut;
+            Closeable textCloser = textOut) {
+          // nothing left to do, leaving the block closes the writers
+        }
       }
 
     };
