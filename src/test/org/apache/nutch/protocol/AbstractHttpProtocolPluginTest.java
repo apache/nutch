@@ -215,6 +215,8 @@ public abstract class AbstractHttpProtocolPluginTest {
         LOG.warn("Test server died:", e);
       }
     });
+    // a server thread which is stuck must not keep the JVM running
+    serverThread.setDaemon(true);
     serverThread.start();
   }
 

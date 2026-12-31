@@ -370,10 +370,14 @@ public class TestProtocolHttpClient extends AbstractHttpProtocolPluginTest {
     int firstPort = serverPort;
     FutureTask<String> first = new FutureTask<>(() -> get(firstPort));
     new Thread(first).start();
-    requested.await();
-    server.close();
-    launchServer(responseHeader + "\r\nsecond");
-    replaced.countDown();
+    try {
+      requested.await();
+      server.close();
+      launchServer(responseHeader + "\r\nsecond");
+    } finally {
+      // the first server must not wait forever if this fails
+      replaced.countDown();
+    }
     assertEquals("first", first.get());
     // one request may still reach the right server by chance
     for (int i = 0; i < 20; i++) {
