@@ -89,8 +89,7 @@ public class TrackingFileSystem extends RawLocalFileSystem {
     }
   }
 
-  private FSDataOutputStream track(Path f, FSDataOutputStream out)
-      throws IOException {
+  private FSDataOutputStream track(Path f, FSDataOutputStream out) {
     String name = f.toUri().getPath();
     OPEN.add(name);
     OutputStream tracked = new FilterOutputStream(out) {
