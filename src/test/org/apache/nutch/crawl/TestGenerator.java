@@ -26,9 +26,11 @@ import org.apache.hadoop.io.SequenceFile.Reader.Option;
 import org.apache.hadoop.io.Text;
 import org.apache.nutch.crawl.CrawlDBTestUtil.URLCrawlDatum;
 import org.apache.nutch.hostdb.HostDatum;
+import org.apache.nutch.tools.arc.ArcSegmentCreator;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -39,6 +41,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -662,5 +665,16 @@ public class TestGenerator {
     // generate.max.count (2) should be used
     assertEquals(2, fetchList.size(),
         "Without HostDb, should use generate.max.count not JEXL expression");
+  }
+
+  /**
+   * Test that Generator and ArcSegmentCreator do not produce the same segment
+   * name.
+   */
+  @Test
+  @Timeout(30)
+  public void testGenerateSegmentNameUniqueAcrossTools() {
+    assertNotEquals(Generator.generateSegmentName(),
+        ArcSegmentCreator.generateSegmentName());
   }
 }
