@@ -24,9 +24,7 @@ import java.net.MalformedURLException;
 import java.net.URL;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -82,6 +80,7 @@ import org.apache.nutch.util.LockUtil;
 import org.apache.nutch.util.NutchConfiguration;
 import org.apache.nutch.util.NutchJob;
 import org.apache.nutch.util.NutchTool;
+import org.apache.nutch.util.SegmentNameUtil;
 import org.apache.nutch.util.URLUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -1774,15 +1773,14 @@ public class Generator extends NutchTool implements Tool {
     return segment;
   }
 
-  private static SimpleDateFormat sdf = new SimpleDateFormat("yyyyMMddHHmmss", Locale.ROOT);
-
-  public static synchronized String generateSegmentName() {
-    try {
-      Thread.sleep(1000);
-    } catch (Throwable t) {
-    }
-    ;
-    return sdf.format(new Date(System.currentTimeMillis()));
+  /**
+   * Generates a timestamp based name for the segments.
+   *
+   * @return the generated segment name
+   * @see SegmentNameUtil#generateSegmentName()
+   */
+  public static String generateSegmentName() {
+    return SegmentNameUtil.generateSegmentName();
   }
 
   /**

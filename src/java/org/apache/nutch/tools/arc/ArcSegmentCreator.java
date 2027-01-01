@@ -18,9 +18,6 @@ package org.apache.nutch.tools.arc;
 
 import java.io.IOException;
 import java.lang.invoke.MethodHandles;
-import java.text.SimpleDateFormat;
-import java.util.Date;
-import java.util.Locale;
 import java.util.Map.Entry;
 import java.util.concurrent.TimeUnit;
 
@@ -56,6 +53,7 @@ import org.apache.nutch.protocol.ProtocolStatus;
 import org.apache.nutch.scoring.ScoringFilters;
 import org.apache.nutch.util.NutchConfiguration;
 import org.apache.nutch.util.NutchJob;
+import org.apache.nutch.util.SegmentNameUtil;
 import org.apache.nutch.util.StringUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -78,8 +76,6 @@ public class ArcSegmentCreator extends Configured implements Tool {
       .getLogger(MethodHandles.lookup().lookupClass());
 
   public static final String URL_VERSION = "arc.url.version";
-  private static SimpleDateFormat sdf = new SimpleDateFormat("yyyyMMddHHmmss",
-      Locale.ROOT);
 
   public ArcSegmentCreator() {
 
@@ -95,16 +91,13 @@ public class ArcSegmentCreator extends Configured implements Tool {
   }
 
   /**
-   * Generates a random name for the segments.
+   * Generates a timestamp based name for the segments.
    *
    * @return The generated segment name.
+   * @see SegmentNameUtil#generateSegmentName()
    */
-  public static synchronized String generateSegmentName() {
-    try {
-      Thread.sleep(1000);
-    } catch (Throwable t) {
-    }
-    return sdf.format(new Date(System.currentTimeMillis()));
+  public static String generateSegmentName() {
+    return SegmentNameUtil.generateSegmentName();
   }
 
   public void close() {

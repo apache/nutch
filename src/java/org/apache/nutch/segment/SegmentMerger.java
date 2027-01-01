@@ -57,7 +57,6 @@ import org.apache.hadoop.mapreduce.TaskAttemptContext;
 import org.apache.hadoop.util.Tool;
 import org.apache.hadoop.util.ToolRunner;
 import org.apache.nutch.crawl.CrawlDatum;
-import org.apache.nutch.crawl.Generator;
 import org.apache.nutch.metadata.MetaWrapper;
 import org.apache.nutch.metadata.Nutch;
 import org.apache.nutch.net.URLFilters;
@@ -68,6 +67,7 @@ import org.apache.nutch.protocol.Content;
 import org.apache.nutch.util.HadoopFSUtil;
 import org.apache.nutch.util.NutchConfiguration;
 import org.apache.nutch.util.NutchJob;
+import org.apache.nutch.util.SegmentNameUtil;
 
 /**
  * This tool takes several segments and merges their data together. Only the
@@ -623,7 +623,7 @@ public class SegmentMerger extends Configured implements Tool{
 
   public void merge(Path out, Path[] segs, boolean filter, boolean normalize,
           long slice) throws IOException, ClassNotFoundException, InterruptedException {
-    String segmentName = Generator.generateSegmentName();
+    String segmentName = SegmentNameUtil.generateSegmentName();
     LOG.info("Merging {} segments to {}/{}", segs.length, out, segmentName);
     Job job = Job.getInstance(getConf(), "Nutch SegmentMerger: " + out + "/" + segmentName);
     Configuration conf = job.getConfiguration();

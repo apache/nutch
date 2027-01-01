@@ -48,6 +48,7 @@ import org.apache.nutch.net.URLNormalizers;
 import org.apache.nutch.scoring.ScoringFilters;
 import org.apache.nutch.util.NutchConfiguration;
 import org.apache.nutch.util.NutchJob;
+import org.apache.nutch.util.SegmentNameUtil;
 
 /**
  * This tool generates fetchlists (segments to be fetched) from plain text files
@@ -196,7 +197,7 @@ public class FreeGenerator extends Configured implements Tool {
     job.setMapOutputValueClass(Generator.SelectorEntry.class);
     job.setPartitionerClass(URLPartitioner.class);
     job.setReducerClass(FG.FGReducer.class);
-    String segName = Generator.generateSegmentName();
+    String segName = SegmentNameUtil.generateSegmentName();
     if (numFetchers == -1) {
       /* for politeness create exactly one partition per fetch task */
       numFetchers = Integer.parseInt(conf.get("mapreduce.job.maps"));
