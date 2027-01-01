@@ -17,8 +17,16 @@
 package org.apache.nutch.protocol.httpclient;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.lang.invoke.MethodHandles;
+import java.net.BindException;
+import java.net.ServerSocket;
+import java.net.URI;
+import java.net.URLConnection;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.List;
@@ -26,16 +34,19 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.StringTokenizer;
 import java.util.TreeMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.FutureTask;
 
 import org.apache.commons.codec.binary.Base64;
 import org.apache.nutch.protocol.AbstractHttpProtocolPluginTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
  * Test cases for protocol-httpclient. See also
- * src/test/conf/httpclient-auth-test.xml
+ * src/test/conf/httpclient-auth-test.xml which refers to the ports used here.
  */
 public class TestProtocolHttpClient extends AbstractHttpProtocolPluginTest {
 
@@ -55,7 +66,7 @@ public class TestProtocolHttpClient extends AbstractHttpProtocolPluginTest {
    */
   @Test
   public void testCookies() throws Exception {
-    int port = 47500;
+    int port = 27500;
     String responseSetCookies = responseHeader //
         + "Set-Cookie: var1=val1\r\n" //
         + "Set-Cookie: var2=val2\r\n" //
@@ -99,7 +110,7 @@ public class TestProtocolHttpClient extends AbstractHttpProtocolPluginTest {
    */
   @Test
   public void testNoPreemptiveAuth() throws Exception {
-    int port = 47500;
+    int port = 27500;
     String response = responseHeader //
         + "Content-Type: text/html\r\n\r\n" //
         + "<html>\n" //
@@ -258,10 +269,10 @@ public class TestProtocolHttpClient extends AbstractHttpProtocolPluginTest {
    */
   @Test
   public void testDefaultCredentials() throws Exception {
-    // the behavior when connecting to port 47502
+    // the behavior when connecting to port 27502
     // is not configured in httpclient-auth-test.xml
     // which means that authentication is requested first
-    int port = 47502;
+    int port = 27502;
     launchServer(port, TestProtocolHttpClient::authenticationResponder, null);
     fetchPage(port, "/basic.jsp", 200, "text/html");
   }
@@ -274,7 +285,7 @@ public class TestProtocolHttpClient extends AbstractHttpProtocolPluginTest {
    */
   @Test
   public void testBasicAuth() throws Exception {
-    int port = 47500;
+    int port = 27500;
     launchServer(port, TestProtocolHttpClient::authenticationResponder, null);
     fetchPage(port, "/basic.jsp", 200, "text/html");
     fetchPage(port, "/basic.jsp?case=1", 200, "text/html");
@@ -291,7 +302,7 @@ public class TestProtocolHttpClient extends AbstractHttpProtocolPluginTest {
    */
   @Test
   public void testOtherRealmsNoAuth() throws Exception {
-    int port = 47501;
+    int port = 27501;
     launchServer(port, TestProtocolHttpClient::authenticationResponder, null);
     fetchPage(port, "/basic.jsp", 200, "text/html");
     fetchPage(port, "/basic.jsp?case=1", 401, "text/html");
@@ -306,7 +317,7 @@ public class TestProtocolHttpClient extends AbstractHttpProtocolPluginTest {
    */
   @Test
   public void testDigestAuth() throws Exception {
-    int port = 47500;
+    int port = 27500;
     launchServer(port, TestProtocolHttpClient::authenticationResponder, null);
     fetchPage(port, "/digest.jsp", 200, "text/html");
   }
@@ -319,9 +330,69 @@ public class TestProtocolHttpClient extends AbstractHttpProtocolPluginTest {
    */
   @Test
   public void testNtlmAuth() throws Exception {
-    int port = 47501;
+    int port = 27501;
     launchServer(port, TestProtocolHttpClient::authenticationResponder, null);
     fetchPage(port, "/ntlm.jsp", 200, "text/html");
+  }
+
+  /**
+   * Tests that a port already in use makes the test fail instead of waiting
+   * forever for the test server.
+   */
+  @Test
+  @Timeout(10)
+  void testPortInUse() throws Exception {
+    try (ServerSocket other = new ServerSocket(0)) {
+      int port = other.getLocalPort();
+      assertThrows(BindException.class, () -> launchServer(port,
+          TestProtocolHttpClient::authenticationResponder, null));
+    }
+  }
+
+  /**
+   * Tests that a server which is closed while it answers a request doesn't
+   * answer the requests sent to a server started later.
+   */
+  @Test
+  @Timeout(10)
+  void testServerClosedDuringRequest() throws Exception {
+    CountDownLatch requested = new CountDownLatch(1);
+    CountDownLatch replaced = new CountDownLatch(1);
+    launchServer((String path) -> {
+      requested.countDown();
+      try {
+        replaced.await();
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+      }
+      return (responseHeader + "\r\nfirst").getBytes(UTF_8);
+    });
+    int firstPort = serverPort;
+    FutureTask<String> first = new FutureTask<>(() -> get(firstPort));
+    new Thread(first).start();
+    try {
+      requested.await();
+      server.close();
+      launchServer(responseHeader + "\r\nsecond");
+    } finally {
+      // the first server must not wait forever if this fails
+      replaced.countDown();
+    }
+    assertEquals("first", first.get());
+    // one request may still reach the right server by chance
+    for (int i = 0; i < 20; i++) {
+      assertEquals("second", get(serverPort));
+    }
+  }
+
+  private static String get(int port) throws IOException {
+    URLConnection connection = URI.create("http://127.0.0.1:" + port + "/")
+        .toURL().openConnection();
+    // the time limit of a test doesn't interrupt reading from a socket
+    connection.setReadTimeout(10000);
+    try (InputStream in = connection.getInputStream()) {
+      return new String(in.readAllBytes(), UTF_8);
+    }
   }
 
 }
