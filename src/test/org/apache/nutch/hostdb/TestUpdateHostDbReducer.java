@@ -17,6 +17,7 @@
 package org.apache.nutch.hostdb;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -27,12 +28,15 @@ import java.util.Map;
 import org.apache.hadoop.conf.Configuration;
 import org.apache.hadoop.io.FloatWritable;
 import org.apache.hadoop.io.Text;
+import org.apache.hadoop.mapreduce.Reducer;
 import org.apache.nutch.crawl.CrawlDatum;
 import org.apache.nutch.crawl.NutchWritable;
 import org.apache.nutch.util.NutchConfiguration;
 import org.apache.nutch.util.ReducerContextWrapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import com.tdunning.math.stats.TDigest;
 
@@ -99,6 +103,28 @@ class TestUpdateHostDbReducer {
     assertEquals(11, percentile(host, 100));
   }
 
+  /** The error names the property and the value, before any host is read. */
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', value = { "-1 | -1", "101 | 101",
+      "50,75,101 | 101", "-1,50 | -1" })
+  void testPercentileOutOfRangeIsRejected(String percentiles, String wrong) {
+    conf.set(UpdateHostDb.HOSTDB_PERCENTILES, percentiles);
+    UpdateHostDbReducer reducer = new UpdateHostDbReducer();
+    Reducer<Text, NutchWritable, Text, HostDatum>.Context context = wrap(
+        reducer, new HashMap<>()).getContext();
+
+    IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+        () -> reducer.setup(context));
+
+    assertEquals("hostdb.percentiles must be a list of integers from 0 to 100,"
+        + " but it contains " + wrong, e.getMessage());
+  }
+
+  private ReducerContextWrapper<Text, NutchWritable, Text, HostDatum> wrap(
+      UpdateHostDbReducer reducer, Map<Text, HostDatum> hosts) {
+    return new ReducerContextWrapper<>(reducer, conf, hosts);
+  }
+
   /** Runs the reducer on one fetched page per value. */
   private HostDatum reduce(float... values)
       throws IOException, InterruptedException {
@@ -111,8 +137,8 @@ class TestUpdateHostDbReducer {
     Text key = new Text("example.org");
     Map<Text, HostDatum> hosts = new HashMap<>();
     UpdateHostDbReducer reducer = new UpdateHostDbReducer();
-    ReducerContextWrapper<Text, NutchWritable, Text, HostDatum> wrapper = //
-        new ReducerContextWrapper<>(reducer, conf, hosts);
+    ReducerContextWrapper<Text, NutchWritable, Text, HostDatum> wrapper = wrap(
+        reducer, hosts);
     reducer.setup(wrapper.getContext());
     reducer.reduce(key, pages, wrapper.getContext());
     return hosts.get(key);

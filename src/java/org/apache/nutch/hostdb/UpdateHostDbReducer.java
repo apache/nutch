@@ -79,6 +79,17 @@ public class UpdateHostDbReducer
   protected Counter totalHostsCounter;
   protected Counter skippedNotEligibleCounter;
 
+  /** The percentiles must be within 0 (minimum) and 100 (maximum). */
+  private static void checkPercentiles(int[] values) {
+    for (int value : values) {
+      if (value < 0 || value > 100) {
+        throw new IllegalArgumentException(UpdateHostDb.HOSTDB_PERCENTILES
+            + " must be a list of integers from 0 to 100, but it contains "
+            + value);
+      }
+    }
+  }
+
   /**
     * Configures the thread pool and prestarts all resolver threads.
     */
@@ -97,6 +108,7 @@ public class UpdateHostDbReducer
     numericFields = conf.getStrings(UpdateHostDb.HOSTDB_NUMERIC_FIELDS);
     stringFields = conf.getStrings(UpdateHostDb.HOSTDB_STRING_FIELDS);
     percentiles = conf.getInts(UpdateHostDb.HOSTDB_PERCENTILES);
+    checkPercentiles(percentiles);
 
     String[] crawlDatumProcessorClassnames = conf
         .getStrings(UpdateHostDb.HOSTDB_CRAWLDATUM_PROCESSORS);

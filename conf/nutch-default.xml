@@ -3287,6 +3287,7 @@
   <description>
     Comma-separated list of percentiles that must be calculated for all numeric
     field aggregations. Host metadata will contain fields for each percentile.
+    The percentiles are integers from 0 (minimum) to 100 (maximum).
   </description>
 </property>
 
