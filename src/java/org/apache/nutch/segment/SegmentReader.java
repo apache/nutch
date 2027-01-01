@@ -128,9 +128,11 @@ public class SegmentReader extends Configured implements Tool {
       if (fs.exists(segmentDumpFile))
         fs.delete(segmentDumpFile, true);
 
-      final PrintStream printStream = new PrintStream(
-          fs.create(segmentDumpFile), false, StandardCharsets.UTF_8.name());
       return new RecordWriter<WritableComparable<?>, Writable>() {
+
+        // closed together with this writer
+        private final PrintStream printStream = new PrintStream(
+            fs.create(segmentDumpFile), false, StandardCharsets.UTF_8.name());
 
         @Override
         public synchronized void write(WritableComparable<?> key, Writable value)

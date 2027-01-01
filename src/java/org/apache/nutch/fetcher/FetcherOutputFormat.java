@@ -16,12 +16,15 @@
  */
 package org.apache.nutch.fetcher;
 
+import java.io.Closeable;
 import java.io.IOException;
+import java.lang.invoke.MethodHandles;
 
 import org.apache.nutch.crawl.CrawlDatum;
 import org.apache.nutch.crawl.NutchWritable;
 import org.apache.hadoop.fs.FileSystem;
 import org.apache.hadoop.fs.Path;
+import org.apache.hadoop.io.IOUtils;
 import org.apache.hadoop.io.MapFile;
 import org.apache.hadoop.io.MapFile.Writer.Option;
 import org.apache.hadoop.io.SequenceFile;
@@ -38,9 +41,14 @@ import org.apache.hadoop.mapreduce.JobContext;
 import org.apache.nutch.parse.Parse;
 import org.apache.nutch.parse.ParseOutputFormat;
 import org.apache.nutch.protocol.Content;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /** Splits FetcherOutput entries into multiple map files. */
 public class FetcherOutputFormat extends FileOutputFormat<Text, NutchWritable> {
+
+  private static final Logger LOG = LoggerFactory
+      .getLogger(MethodHandles.lookup().lookupClass());
 
   @Override
   public void checkOutputSpecs(JobContext job) throws IOException {
@@ -68,30 +76,36 @@ public class FetcherOutputFormat extends FileOutputFormat<Text, NutchWritable> {
     final CompressionType compType = SequenceFileOutputFormat
         .getOutputCompressionType(context);
 
-    Option fKeyClassOpt = MapFile.Writer.keyClass(Text.class);
-    org.apache.hadoop.io.SequenceFile.Writer.Option fValClassOpt = SequenceFile.Writer.valueClass(CrawlDatum.class);
-    org.apache.hadoop.io.SequenceFile.Writer.Option fProgressOpt = SequenceFile.Writer.progressable((Progressable)context);
-    org.apache.hadoop.io.SequenceFile.Writer.Option fCompOpt = SequenceFile.Writer.compression(compType);
-
-    final MapFile.Writer fetchOut = new MapFile.Writer(conf,
-        fetch, fKeyClassOpt, fValClassOpt, fCompOpt, fProgressOpt);
-
     return new RecordWriter<Text, NutchWritable>() {
+      private MapFile.Writer fetchOut;
       private MapFile.Writer contentOut;
       private RecordWriter<Text, Parse> parseOut;
 
       {
-        if (Fetcher.isStoringContent(conf)) {
-          Option cKeyClassOpt = MapFile.Writer.keyClass(Text.class);
-          org.apache.hadoop.io.SequenceFile.Writer.Option cValClassOpt = SequenceFile.Writer.valueClass(Content.class);
-          org.apache.hadoop.io.SequenceFile.Writer.Option cProgressOpt = SequenceFile.Writer.progressable((Progressable)context);
-          org.apache.hadoop.io.SequenceFile.Writer.Option cCompOpt = SequenceFile.Writer.compression(compType);
-          contentOut = new MapFile.Writer(conf, content,
-              cKeyClassOpt, cValClassOpt, cCompOpt, cProgressOpt);
-        }
+        try {
+          Option fKeyClassOpt = MapFile.Writer.keyClass(Text.class);
+          org.apache.hadoop.io.SequenceFile.Writer.Option fValClassOpt = SequenceFile.Writer.valueClass(CrawlDatum.class);
+          org.apache.hadoop.io.SequenceFile.Writer.Option fProgressOpt = SequenceFile.Writer.progressable((Progressable)context);
+          org.apache.hadoop.io.SequenceFile.Writer.Option fCompOpt = SequenceFile.Writer.compression(compType);
+          fetchOut = new MapFile.Writer(conf, fetch,
+              fKeyClassOpt, fValClassOpt, fCompOpt, fProgressOpt);
 
-        if (Fetcher.isParsing(conf)) {
-          parseOut = new ParseOutputFormat().getRecordWriter(context);
+          if (Fetcher.isStoringContent(conf)) {
+            Option cKeyClassOpt = MapFile.Writer.keyClass(Text.class);
+            org.apache.hadoop.io.SequenceFile.Writer.Option cValClassOpt = SequenceFile.Writer.valueClass(Content.class);
+            org.apache.hadoop.io.SequenceFile.Writer.Option cProgressOpt = SequenceFile.Writer.progressable((Progressable)context);
+            org.apache.hadoop.io.SequenceFile.Writer.Option cCompOpt = SequenceFile.Writer.compression(compType);
+            contentOut = new MapFile.Writer(conf, content,
+                cKeyClassOpt, cValClassOpt, cCompOpt, cProgressOpt);
+          }
+
+          if (Fetcher.isParsing(conf)) {
+            parseOut = new ParseOutputFormat().getRecordWriter(context);
+          }
+        } catch (IOException | RuntimeException e) {
+          // close() is never called if opening fails
+          IOUtils.cleanupWithLogger(LOG, contentOut, fetchOut);
+          throw e;
         }
       }
 
@@ -110,12 +124,12 @@ public class FetcherOutputFormat extends FileOutputFormat<Text, NutchWritable> {
 
       @Override
       public void close(TaskAttemptContext context) throws IOException, InterruptedException {
-        fetchOut.close();
-        if (contentOut != null) {
-          contentOut.close();
-        }
-        if (parseOut != null) {
-          parseOut.close(context);
+        // every writer is closed, even if closing another one fails
+        try (Closeable contentCloser = contentOut;
+            Closeable fetchCloser = fetchOut) {
+          if (parseOut != null) {
+            parseOut.close(context);
+          }
         }
       }
 

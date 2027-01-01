@@ -152,10 +152,10 @@ public class SegmentMerger extends Configured implements Tool{
         throw new RuntimeException("Cannot identify segment:", e);
       }
 
-      final SequenceFileRecordReader<Text, Writable> splitReader = new SequenceFileRecordReader<>();
-
       return new SequenceFileRecordReader<Text, MetaWrapper>() {
 
+        // closed together with this reader
+        private final SequenceFileRecordReader<Text, Writable> splitReader = new SequenceFileRecordReader<>();
         private Text key;
         private MetaWrapper wrapper;
         private Writable w;

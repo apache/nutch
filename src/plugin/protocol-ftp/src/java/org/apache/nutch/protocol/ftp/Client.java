@@ -180,28 +180,38 @@ public class Client extends FTP {
 
     socket = _socketFactory_.createSocket(__passiveHost, __passivePort);
 
-    if (!FTPReply.isPositivePreliminary(sendCommand(command, arg))) {
-      socket.close();
-      return null;
+    // The caller owns the returned socket, close it here if it is not returned
+    try {
+      if (!FTPReply.isPositivePreliminary(sendCommand(command, arg))) {
+        socket.close();
+        return null;
+      }
+
+      if (__remoteVerificationEnabled && !verifyRemote(socket)) {
+        InetAddress host1, host2;
+
+        host1 = socket.getInetAddress();
+        host2 = getRemoteAddress();
+
+        socket.close();
+
+        // our precaution
+        throw new FtpExceptionCanNotHaveDataConnection(
+            "Host attempting data connection " + host1.getHostAddress()
+                + " is not same as server " + host2.getHostAddress()
+                + " So we intentionally close it for security precaution.");
+      }
+
+      if (__dataTimeout >= 0)
+        socket.setSoTimeout(__dataTimeout);
+    } catch (IOException | RuntimeException e) {
+      try {
+        socket.close();
+      } catch (IOException suppressed) {
+        e.addSuppressed(suppressed);
+      }
+      throw e;
     }
-
-    if (__remoteVerificationEnabled && !verifyRemote(socket)) {
-      InetAddress host1, host2;
-
-      host1 = socket.getInetAddress();
-      host2 = getRemoteAddress();
-
-      socket.close();
-
-      // our precaution
-      throw new FtpExceptionCanNotHaveDataConnection(
-          "Host attempting data connection " + host1.getHostAddress()
-              + " is not same as server " + host2.getHostAddress()
-              + " So we intentionally close it for security precaution.");
-    }
-
-    if (__dataTimeout >= 0)
-      socket.setSoTimeout(__dataTimeout);
 
     return socket;
   }
@@ -336,37 +346,36 @@ public class Client extends FTP {
       throw new FtpExceptionCanNotHaveDataConnection("LIST "
           + ((path == null) ? "" : path));
 
-    BufferedReader reader = new BufferedReader(new InputStreamReader(
-        socket.getInputStream(), StandardCharsets.UTF_8));
+    // the data socket is closed when leaving the block, always before the reply
+    // is read: different ftp servers respond differently, see below.
+    try (socket) {
+      BufferedReader reader = new BufferedReader(new InputStreamReader(
+          socket.getInputStream(), StandardCharsets.UTF_8));
 
-    // force-close data channel socket, when download limit is reached
-    // boolean mandatory_close = false;
+      // force-close data channel socket, when download limit is reached
+      // boolean mandatory_close = false;
 
-    // List entries = new LinkedList();
-    int count = 0;
-    String line = parser.readNextEntry(reader);
-    while (line != null) {
-      FTPFile ftpFile = parser.parseFTPEntry(line);
-      // skip non-formatted lines
-      if (ftpFile == null) {
+      // List entries = new LinkedList();
+      int count = 0;
+      String line = parser.readNextEntry(reader);
+      while (line != null) {
+        FTPFile ftpFile = parser.parseFTPEntry(line);
+        // skip non-formatted lines
+        if (ftpFile == null) {
+          line = parser.readNextEntry(reader);
+          continue;
+        }
+        entries.add(ftpFile);
+        count += line.length();
+        // impose download limit if limit >= 0, otherwise no limit
+        // here, cut off is up to the line when total bytes is just over limit
+        if (limit >= 0 && count > limit) {
+          // mandatory_close = true;
+          break;
+        }
         line = parser.readNextEntry(reader);
-        continue;
       }
-      entries.add(ftpFile);
-      count += line.length();
-      // impose download limit if limit >= 0, otherwise no limit
-      // here, cut off is up to the line when total bytes is just over limit
-      if (limit >= 0 && count > limit) {
-        // mandatory_close = true;
-        break;
-      }
-      line = parser.readNextEntry(reader);
     }
-
-    // if (mandatory_close)
-    // you always close here, no matter mandatory_close or not.
-    // however different ftp servers respond differently, see below.
-    socket.close();
 
     // scenarios:
     // (1) mandatory_close is false, download limit not reached
@@ -417,38 +426,37 @@ public class Client extends FTP {
       throw new FtpExceptionCanNotHaveDataConnection("RETR "
           + ((path == null) ? "" : path));
 
-    InputStream input = socket.getInputStream();
+    // the data socket is closed when leaving the block, always before the reply
+    // is read: different ftp servers respond differently, see below.
+    try (socket) {
+      InputStream input = socket.getInputStream();
 
-    // 20040318, xing, treat everything as BINARY_FILE_TYPE for now
-    // do we ever need ASCII_FILE_TYPE?
-    // if (__fileType == ASCII_FILE_TYPE)
-    // input = new FromNetASCIIInputStream(input);
+      // 20040318, xing, treat everything as BINARY_FILE_TYPE for now
+      // do we ever need ASCII_FILE_TYPE?
+      // if (__fileType == ASCII_FILE_TYPE)
+      // input = new FromNetASCIIInputStream(input);
 
-    // fixme, should we instruct server here for binary file type?
+      // fixme, should we instruct server here for binary file type?
 
-    // force-close data channel socket
-    // boolean mandatory_close = false;
+      // force-close data channel socket
+      // boolean mandatory_close = false;
 
-    int len;
-    int count = 0;
-    byte[] buf = new byte[org.apache.commons.net.io.Util.DEFAULT_COPY_BUFFER_SIZE];
-    while ((len = input.read(buf, 0, buf.length)) != -1) {
-      count += len;
-      // impose download limit if limit >= 0, otherwise no limit
-      // here, cut off is exactly of limit bytes
-      if (limit >= 0 && count > limit) {
-        os.write(buf, 0, len - (count - limit));
-        // mandatory_close = true;
-        break;
+      int len;
+      int count = 0;
+      byte[] buf = new byte[org.apache.commons.net.io.Util.DEFAULT_COPY_BUFFER_SIZE];
+      while ((len = input.read(buf, 0, buf.length)) != -1) {
+        count += len;
+        // impose download limit if limit >= 0, otherwise no limit
+        // here, cut off is exactly of limit bytes
+        if (limit >= 0 && count > limit) {
+          os.write(buf, 0, len - (count - limit));
+          // mandatory_close = true;
+          break;
+        }
+        os.write(buf, 0, len);
+        os.flush();
       }
-      os.write(buf, 0, len);
-      os.flush();
     }
-
-    // if (mandatory_close)
-    // you always close here, no matter mandatory_close or not.
-    // however different ftp servers respond differently, see below.
-    socket.close();
 
     // scenarios:
     // (1) mandatory_close is false, download limit not reached
