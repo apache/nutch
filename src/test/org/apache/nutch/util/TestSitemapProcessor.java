@@ -46,7 +46,7 @@ import org.junit.jupiter.params.provider.ValueSource;
  * Tests how SitemapProcessor locks and replaces the CrawlDb. No sitemaps are
  * fetched.
  */
-public class TestSitemapProcessor {
+class TestSitemapProcessor {
 
   private final Path testDir = new Path("build/test/test-sitemap");
   private final Path crawlDb = new Path(testDir, "crawldb");
@@ -58,7 +58,7 @@ public class TestSitemapProcessor {
   private FileSystem fs;
 
   @BeforeEach
-  public void setUp() throws Exception {
+  void setUp() throws Exception {
     conf = CrawlDBTestUtil.createContext().getConfiguration();
     // speed up the tests: ask more often whether a job is finished
     conf.setInt(Job.PROGRESS_MONITOR_POLL_INTERVAL_KEY, 20);
@@ -71,7 +71,7 @@ public class TestSitemapProcessor {
   }
 
   @AfterEach
-  public void tearDown() throws IOException {
+  void tearDown() throws IOException {
     fs.delete(testDir, true);
   }
 
@@ -87,7 +87,7 @@ public class TestSitemapProcessor {
 
   @ParameterizedTest
   @ValueSource(booleans = { true, false })
-  public void testInstall(boolean preserveBackup) throws Exception {
+  void testInstall(boolean preserveBackup) throws Exception {
     conf.setBoolean("db.preserve.backup", preserveBackup);
     run(conf, null);
     assertTrue(fs.exists(new Path(current, "part-r-00000")));
@@ -99,11 +99,12 @@ public class TestSitemapProcessor {
   @ParameterizedTest
   @CsvSource({ "RENAME_THROWS, old", "RENAME_THROWS, current",
       "RENAME_RETURNS_FALSE, old", "RENAME_RETURNS_FALSE, current" })
-  public void testLockKeptIfInstallFails(Fault fault, String target)
-      throws Exception {
+  void testLockKeptIfInstallFails(Fault fault, String target) throws Exception {
     Configuration faulty = FaultyFileSystem.configure(conf, fault,
         "/" + target + "$");
-    assertThrows(IOException.class, () -> run(faulty, null));
+    IOException e = assertThrows(IOException.class, () -> run(faulty, null));
+    assertTrue(e.getMessage().startsWith("Failed to install the new CrawlDb "),
+        e.getMessage());
     assertTrue(fs.exists(lock),
         "Lock file should be kept if the installation failed");
     assertEquals(1, countNewCrawlDbs(),
@@ -113,7 +114,7 @@ public class TestSitemapProcessor {
   }
 
   @Test
-  public void testLockRemovedIfJobFails() throws Exception {
+  void testLockRemovedIfJobFails() throws Exception {
     Configuration faulty = FaultyFileSystem.configure(conf, Fault.CREATE_THROWS,
         "/crawldb-[0-9]+/");
     assertThrows(RuntimeException.class, () -> run(faulty, null));
@@ -124,7 +125,7 @@ public class TestSitemapProcessor {
   }
 
   @Test
-  public void testLockRemovedIfJobNotSubmitted() throws Exception {
+  void testLockRemovedIfJobNotSubmitted() throws Exception {
     assertThrows(IOException.class,
         () -> run(conf, new Path(testDir, "missing")));
     assertFalse(fs.exists(lock),
@@ -138,7 +139,7 @@ public class TestSitemapProcessor {
    * it into current/.
    */
   @Test
-  public void testCurrentNotCreatedIfLocked() throws Exception {
+  void testCurrentNotCreatedIfLocked() throws Exception {
     fs.rename(current, old);
     fs.createNewFile(lock);
     assertThrows(IOException.class, () -> run(conf, null));
@@ -148,7 +149,7 @@ public class TestSitemapProcessor {
   }
 
   @Test
-  public void testCurrentCreatedIfMissing() throws Exception {
+  void testCurrentCreatedIfMissing() throws Exception {
     fs.delete(crawlDb, true);
     run(conf, null);
     assertTrue(fs.exists(current));

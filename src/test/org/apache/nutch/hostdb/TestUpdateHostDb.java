@@ -42,7 +42,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /** Tests how UpdateHostDb locks and replaces the HostDb. */
-public class TestUpdateHostDb {
+class TestUpdateHostDb {
 
   private final Path testDir = new Path("build/test/test-updatehostdb");
   private final Path crawlDb = new Path(testDir, "crawldb");
@@ -55,7 +55,7 @@ public class TestUpdateHostDb {
   private FileSystem fs;
 
   @BeforeEach
-  public void setUp() throws Exception {
+  void setUp() throws Exception {
     conf = CrawlDBTestUtil.createContext().getConfiguration();
     // speed up the tests: ask more often whether a job is finished
     conf.setInt(Job.PROGRESS_MONITOR_POLL_INTERVAL_KEY, 20);
@@ -68,7 +68,7 @@ public class TestUpdateHostDb {
   }
 
   @AfterEach
-  public void tearDown() throws IOException {
+  void tearDown() throws IOException {
     fs.delete(testDir, true);
   }
 
@@ -85,7 +85,7 @@ public class TestUpdateHostDb {
 
   @ParameterizedTest
   @ValueSource(booleans = { true, false })
-  public void testInstall(boolean preserveBackup) throws Exception {
+  void testInstall(boolean preserveBackup) throws Exception {
     conf.setBoolean("db.preserve.backup", preserveBackup);
     assertEquals(0, run(conf, crawlDb));
     assertTrue(fs.exists(new Path(current, "part-r-00000")));
@@ -97,8 +97,7 @@ public class TestUpdateHostDb {
   @ParameterizedTest
   @CsvSource({ "RENAME_THROWS, old", "RENAME_THROWS, current",
       "RENAME_RETURNS_FALSE, old", "RENAME_RETURNS_FALSE, current" })
-  public void testLockKeptIfInstallFails(Fault fault, String target)
-      throws Exception {
+  void testLockKeptIfInstallFails(Fault fault, String target) throws Exception {
     assertEquals(0, run(conf, crawlDb));
     fs.delete(old, true);
     assertEquals(-1, run(
@@ -114,7 +113,7 @@ public class TestUpdateHostDb {
   }
 
   @Test
-  public void testLockKeptIfBackupNotDeleted() throws Exception {
+  void testLockKeptIfBackupNotDeleted() throws Exception {
     conf.setBoolean("db.preserve.backup", false);
     assertEquals(-1, run(
         FaultyFileSystem.configure(conf, Fault.DELETE_THROWS, "/hostdb/old$"),
@@ -125,7 +124,7 @@ public class TestUpdateHostDb {
   }
 
   @Test
-  public void testLockRemovedIfJobFails() throws Exception {
+  void testLockRemovedIfJobFails() throws Exception {
     assertEquals(-1, run(FaultyFileSystem.configure(conf, Fault.CREATE_THROWS,
         "/hostdb-[0-9]+/"), crawlDb));
     assertFalse(fs.exists(lock),
@@ -134,7 +133,7 @@ public class TestUpdateHostDb {
   }
 
   @Test
-  public void testLockRemovedIfJobNotSubmitted() throws Exception {
+  void testLockRemovedIfJobNotSubmitted() throws Exception {
     assertEquals(-1, run(conf, new Path(testDir, "missing")));
     assertFalse(fs.exists(lock),
         "Lock file should be removed if the job is not submitted");
@@ -146,7 +145,7 @@ public class TestUpdateHostDb {
    * it into current/.
    */
   @Test
-  public void testCurrentNotCreatedIfLocked() throws Exception {
+  void testCurrentNotCreatedIfLocked() throws Exception {
     fs.mkdirs(old);
     fs.createNewFile(lock);
     assertEquals(-1, run(conf, crawlDb));

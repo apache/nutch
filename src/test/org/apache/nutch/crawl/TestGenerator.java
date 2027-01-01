@@ -414,13 +414,33 @@ public class TestGenerator {
     prepareUpdate();
     Configuration faulty = FaultyFileSystem.configure(conf, fault,
         "/crawldb/" + target + "$");
-    assertThrows(IOException.class, () -> generateFetchlist(1, faulty, false));
+    IOException e = assertThrows(IOException.class,
+        () -> generateFetchlist(1, faulty, false));
+    assertTrue(e.getMessage().startsWith("Failed to install the new CrawlDb "),
+        e.getMessage());
     assertTrue(fs.exists(new Path(dbDir, CrawlDb.LOCK_NAME)),
         "Lock file should be kept if the installation failed");
     assertUpdatedCrawlDbs(1);
     assertTrue(
         fs.exists(new Path(dbDir, target.equals("old") ? "current" : "old")),
         "Former CrawlDb should be kept if the installation failed");
+  }
+
+  /** If the cleanup fails, too, the user still needs to know about the lock. */
+  @Test
+  public void testInstallFailureReportedIfCleanupFails() throws Exception {
+    prepareUpdate();
+    Configuration faulty = FaultyFileSystem.configure(
+        FaultyFileSystem.configure(conf, Fault.RENAME_THROWS,
+            "/crawldb/current$"),
+        Fault.DELETE_THROWS, "(?<!/crawldb)/generate-temp-[^/]*$");
+    IOException e = assertThrows(IOException.class,
+        () -> generateFetchlist(1, faulty, false));
+    assertTrue(e.getMessage().startsWith("Failed to install the new CrawlDb "),
+        e.getMessage());
+    assertEquals(1, e.getSuppressed().length);
+    assertTrue(fs.exists(new Path(dbDir, CrawlDb.LOCK_NAME)),
+        "Lock file should be kept if the installation failed");
   }
 
   @Test

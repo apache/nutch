@@ -232,10 +232,8 @@ public class CrawlDb extends NutchTool implements Tool {
     try {
       install(conf, crawlDb, tempCrawlDb);
     } catch (IOException e) {
-      // the exception itself is passed on and not logged here
-      LOG.error(NutchJob.getInstallFailureLogMessage("CrawlDb", tempCrawlDb,
-          crawlDb, new Path(crawlDb, LOCK_NAME)));
-      throw e;
+      throw NutchJob.createInstallException("CrawlDb", tempCrawlDb, crawlDb,
+          new Path(crawlDb, LOCK_NAME), e);
     }
   }
 

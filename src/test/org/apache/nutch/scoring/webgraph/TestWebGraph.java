@@ -38,7 +38,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /** Tests how the WebGraph is locked and its parts are replaced. */
-public class TestWebGraph {
+class TestWebGraph {
 
   private static final String PART = "/part-r-00000";
 
@@ -53,7 +53,7 @@ public class TestWebGraph {
   private FileSystem fs;
 
   @BeforeEach
-  public void setUp() throws Exception {
+  void setUp() throws Exception {
     conf = CrawlDBTestUtil.createContext().getConfiguration();
     // speed up the tests: ask more often whether a job is finished
     conf.setInt(Job.PROGRESS_MONITOR_POLL_INTERVAL_KEY, 20);
@@ -66,7 +66,7 @@ public class TestWebGraph {
   }
 
   @AfterEach
-  public void tearDown() throws IOException {
+  void tearDown() throws IOException {
     fs.delete(testDir, true);
   }
 
@@ -90,7 +90,7 @@ public class TestWebGraph {
 
   @ParameterizedTest
   @ValueSource(booleans = { true, false })
-  public void testInstall(boolean preserveBackup) throws Exception {
+  void testInstall(boolean preserveBackup) throws Exception {
     conf.setBoolean("db.preserve.backup", preserveBackup);
     createWebGraph(conf);
     createWebGraph(conf);
@@ -112,9 +112,11 @@ public class TestWebGraph {
   @ParameterizedTest
   @CsvSource({
       "RENAME_THROWS, outlinks/old, outlinks/current, outlinks/current-*",
-      "RENAME_RETURNS_FALSE, outlinks/old, outlinks/current, outlinks/current-*",
+      "RENAME_RETURNS_FALSE, outlinks/old, outlinks/current,"
+          + " outlinks/current-*",
       "RENAME_THROWS, outlinks/current, outlinks/old, outlinks/current-*",
-      "RENAME_RETURNS_FALSE, outlinks/current, outlinks/old, outlinks/current-*",
+      "RENAME_RETURNS_FALSE, outlinks/current, outlinks/old,"
+          + " outlinks/current-*",
       "RENAME_THROWS, inlinks.old, inlinks, inlinks-*",
       "RENAME_RETURNS_FALSE, inlinks.old, inlinks, inlinks-*",
       "RENAME_THROWS, inlinks, inlinks.old, inlinks-*",
@@ -123,13 +125,16 @@ public class TestWebGraph {
       "RENAME_RETURNS_FALSE, nodes.old, nodes, nodes-*",
       "RENAME_THROWS, nodes, nodes.old, nodes-*",
       "RENAME_RETURNS_FALSE, nodes, nodes.old, nodes-*" })
-  public void testLockKeptIfInstallFails(Fault fault, String target,
-      String former, String output) throws Exception {
+  void testLockKeptIfInstallFails(Fault fault, String target, String former,
+      String output) throws Exception {
     createWebGraph(conf);
     fs.delete(oldOutlinks, true);
     Configuration faulty = FaultyFileSystem.configure(conf, fault,
         "/webgraphdb/" + target + "$");
-    assertThrows(IOException.class, () -> createWebGraph(faulty));
+    IOException e = assertThrows(IOException.class,
+        () -> createWebGraph(faulty));
+    assertTrue(e.getMessage().startsWith("Failed to install the new WebGraph "),
+        e.getMessage());
     assertTrue(fs.exists(lock),
         "Lock file should be kept if the installation failed");
     assertEquals(1, count(output + PART),
@@ -139,7 +144,7 @@ public class TestWebGraph {
   }
 
   @Test
-  public void testLockKeptIfBackupNotDeleted() throws Exception {
+  void testLockKeptIfBackupNotDeleted() throws Exception {
     conf.setBoolean("db.preserve.backup", false);
     Configuration faulty = FaultyFileSystem.configure(conf, Fault.DELETE_THROWS,
         "/outlinks/old$");
@@ -152,7 +157,7 @@ public class TestWebGraph {
   @ParameterizedTest
   @ValueSource(strings = { WebGraph.OUTLINK_DIR, WebGraph.INLINK_DIR,
       WebGraph.NODE_DIR })
-  public void testLockRemovedIfJobFails(String dir) throws Exception {
+  void testLockRemovedIfJobFails(String dir) throws Exception {
     createWebGraph(conf);
     Configuration faulty = FaultyFileSystem.configure(conf, Fault.CREATE_THROWS,
         "/" + dir + "-[0-9]+/");
@@ -164,7 +169,7 @@ public class TestWebGraph {
 
   /** LinkRank replaces the nodes of the WebGraph, too. */
   @Test
-  public void testLinkRankKeepsNodesIfInstallFails() throws Exception {
+  void testLinkRankKeepsNodesIfInstallFails() throws Exception {
     createWebGraph(conf);
     conf.setInt("link.analyze.num.iterations", 1);
     LinkRank linkRank = new LinkRank(FaultyFileSystem.configure(conf,

@@ -154,9 +154,8 @@ public class UpdateHostDb extends Configured implements Tool {
 
       if (!preserveBackup && fs.exists(old)) fs.delete(old, true);
     } catch (IOException e) {
-      LOG.error(NutchJob.getInstallFailureLogMessage("HostDb", tempHostDb,
-          hostDb, lock));
-      throw e;
+      throw NutchJob.createInstallException("HostDb", tempHostDb, hostDb, lock,
+          e);
     }
 
     LockUtil.removeLockFile(fs, lock);

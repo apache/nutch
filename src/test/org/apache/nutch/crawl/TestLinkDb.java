@@ -37,7 +37,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 /** Tests how the LinkDb is locked and replaced. */
-public class TestLinkDb {
+class TestLinkDb {
 
   private static final String PAGE = "http://example.org/";
 
@@ -51,7 +51,7 @@ public class TestLinkDb {
   private FileSystem fs;
 
   @BeforeEach
-  public void setUp() throws Exception {
+  void setUp() throws Exception {
     conf = CrawlDBTestUtil.createContext().getConfiguration();
     // speed up the tests: ask more often whether a job is finished
     conf.setInt(Job.PROGRESS_MONITOR_POLL_INTERVAL_KEY, 20);
@@ -62,7 +62,7 @@ public class TestLinkDb {
   }
 
   @AfterEach
-  public void tearDown() throws IOException {
+  void tearDown() throws IOException {
     fs.delete(testDir, true);
   }
 
@@ -83,7 +83,7 @@ public class TestLinkDb {
   }
 
   @Test
-  public void testInstall() throws Exception {
+  void testInstall() throws Exception {
     invert(conf, PAGE, "http://example.com/2");
     assertLinked(true, "http://example.com/1");
     assertLinked(true, "http://example.com/2");
@@ -95,12 +95,13 @@ public class TestLinkDb {
   @ParameterizedTest
   @CsvSource({ "RENAME_THROWS, old", "RENAME_THROWS, current",
       "RENAME_RETURNS_FALSE, old", "RENAME_RETURNS_FALSE, current" })
-  public void testNothingDeletedIfInstallFails(Fault fault, String target)
-      throws Exception {
+  void testLockKeptIfInstallFails(Fault fault, String target) throws Exception {
     Configuration faulty = FaultyFileSystem.configure(conf, fault,
         "/linkdb/" + target + "$");
-    assertThrows(IOException.class,
+    IOException e = assertThrows(IOException.class,
         () -> invert(faulty, PAGE, "http://example.com/2"));
+    assertTrue(e.getMessage().startsWith("Failed to install the new LinkDb "),
+        e.getMessage());
     assertTrue(fs.exists(lock),
         "Lock file should be kept if the installation failed");
     assertEquals(1,

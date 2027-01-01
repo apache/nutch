@@ -384,7 +384,14 @@ public class DeduplicationJob extends NutchTool implements Tool {
       return -1;
     }
 
-    CrawlDb.install(mergeJob, crawlDb);
+    try {
+      CrawlDb.install(mergeJob, crawlDb);
+    } catch (IOException e) {
+      // keep the lock file and the updated CrawlDb (NUTCH-3080)
+      LOG.error("DeduplicationMergeJob:", e);
+      fs.delete(tempDir, true);
+      return -1;
+    }
 
     // clean up
     fs.delete(tempDir, true);

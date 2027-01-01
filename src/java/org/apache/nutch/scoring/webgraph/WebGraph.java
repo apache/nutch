@@ -762,9 +762,7 @@ public class WebGraph extends Configured implements Tool {
         fs.delete(backup, true);
       }
     } catch (IOException e) {
-      LOG.error(
-          NutchJob.getInstallFailureLogMessage("WebGraph", output, db, lock));
-      throw e;
+      throw NutchJob.createInstallException("WebGraph", output, db, lock, e);
     }
   }
 

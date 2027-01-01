@@ -34,7 +34,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-public class TestFSUtils {
+class TestFSUtils {
 
   private final Path testDir = new Path("build/test/test-fsutils");
   private final Path current = new Path(testDir, "db");
@@ -45,14 +45,14 @@ public class TestFSUtils {
   private FileSystem fs;
 
   @BeforeEach
-  public void setUp() throws IOException {
+  void setUp() throws IOException {
     conf = NutchConfiguration.create();
     fs = FileSystem.getLocal(conf);
     fs.delete(testDir, true);
   }
 
   @AfterEach
-  public void tearDown() throws IOException {
+  void tearDown() throws IOException {
     fs.delete(testDir, true);
   }
 
@@ -76,7 +76,7 @@ public class TestFSUtils {
 
   @ParameterizedTest
   @ValueSource(booleans = { true, false })
-  public void testReplace(boolean removeOld) throws IOException {
+  void testReplace(boolean removeOld) throws IOException {
     create(current, "1");
     create(replacement, "2");
     FSUtils.replace(fs, current, replacement, removeOld);
@@ -89,7 +89,7 @@ public class TestFSUtils {
   }
 
   @Test
-  public void testReplaceNothing() throws IOException {
+  void testReplaceNothing() throws IOException {
     create(replacement, "2");
     FSUtils.replace(fs, current, replacement, true);
     assertContent("2", current);
@@ -99,7 +99,7 @@ public class TestFSUtils {
 
   @ParameterizedTest
   @EnumSource(names = { "RENAME_RETURNS_FALSE", "RENAME_THROWS" })
-  public void testCurrentNotMoved(Fault fault) throws IOException {
+  void testCurrentNotMoved(Fault fault) throws IOException {
     create(current, "1");
     create(replacement, "2");
     FileSystem faultyFs = faulty(fault, "/db[.]old$");
@@ -111,7 +111,7 @@ public class TestFSUtils {
 
   @ParameterizedTest
   @EnumSource(names = { "RENAME_RETURNS_FALSE", "RENAME_THROWS" })
-  public void testReplacementNotMoved(Fault fault) throws IOException {
+  void testReplacementNotMoved(Fault fault) throws IOException {
     create(current, "1");
     create(replacement, "2");
     FileSystem faultyFs = faulty(fault, "/db$");
@@ -124,7 +124,7 @@ public class TestFSUtils {
 
   /** The user needs to know which data was not moved, and where to. */
   @Test
-  public void testExceptionNamesBothPaths() throws IOException {
+  void testExceptionNamesBothPaths() throws IOException {
     create(current, "1");
     create(replacement, "2");
     FileSystem faultyFs = faulty(Fault.RENAME_RETURNS_FALSE, "/db[.]old$");

@@ -1712,14 +1712,7 @@ public class Generator extends NutchTool implements Tool {
         throw e;
       }
 
-      try {
-        CrawlDb.install(job, dbDir);
-      } catch (IOException e) {
-        // keep the lock file and the updated CrawlDb (NUTCH-3263)
-        LOG.error("Generator failed to update the CrawlDb: {}", e.getMessage());
-        NutchJob.cleanupAfterFailure(tempDir, fs);
-        throw e;
-      }
+      installCrawlDb(job, dbDir, tempDir, fs);
 
       fs.delete(tempDir2, true);
     }
@@ -1735,6 +1728,25 @@ public class Generator extends NutchTool implements Tool {
 
     Path[] patharray = new Path[generatedSegments.size()];
     return generatedSegments.toArray(patharray);
+  }
+
+  /**
+   * Installs the updated CrawlDb. If this fails, the temporary folder is
+   * deleted, but the lock file and the updated CrawlDb are kept (NUTCH-3263).
+   */
+  private static void installCrawlDb(Job job, Path dbDir, Path tempDir,
+      FileSystem fs) throws IOException {
+    try {
+      CrawlDb.install(job, dbDir);
+    } catch (IOException e) {
+      try {
+        NutchJob.cleanupAfterFailure(tempDir, fs);
+      } catch (IOException cleanupFailure) {
+        // must not hide why the CrawlDb is locked
+        e.addSuppressed(cleanupFailure);
+      }
+      throw e;
+    }
   }
 
   private Path partitionSegment(Path segmentsDir, Path inputDir, int numLists)
