@@ -232,16 +232,8 @@ public class CrawlDb extends NutchTool implements Tool {
     try {
       install(conf, crawlDb, tempCrawlDb);
     } catch (IOException e) {
-      // the exception itself is passed on and not logged here
-      LOG.error(
-          "Failed to install the new CrawlDb {} in {}. The CrawlDb may be"
-              + " incomplete or damaged! If the lock file {} still exists, it is"
-              + " kept on purpose to prevent further updates. Remove it only"
-              + " after you have inspected the CrawlDb (folders current/, old/"
-              + " and, if it still exists, the new CrawlDb) and, if necessary,"
-              + " repaired or restored it.",
-          tempCrawlDb, crawlDb, new Path(crawlDb, LOCK_NAME));
-      throw e;
+      throw NutchJob.createInstallException("CrawlDb", tempCrawlDb, crawlDb,
+          new Path(crawlDb, LOCK_NAME), e);
     }
   }
 

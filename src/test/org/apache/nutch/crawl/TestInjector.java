@@ -24,6 +24,8 @@ import org.apache.hadoop.fs.Path;
 import org.apache.hadoop.io.SequenceFile;
 import org.apache.hadoop.io.SequenceFile.Reader.Option;
 import org.apache.hadoop.io.Text;
+import org.apache.nutch.util.FaultyFileSystem;
+import org.apache.nutch.util.FaultyFileSystem.Fault;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -212,6 +214,30 @@ public class TestInjector {
     FileStatus[] tempCrawlDbs = fs
         .globStatus(new Path(crawldbPath, "crawldb-*"));
     assertEquals(1, tempCrawlDbs.length,
+        "Job output should be kept if the CrawlDb installation failed");
+  }
+
+  /**
+   * NUTCH-3264: if the new CrawlDb cannot be moved to current/, the file system
+   * may return false instead of throwing an exception. The injection must not
+   * be reported as successful then, and nothing may be deleted.
+   */
+  @Test
+  public void testFailIfCrawlDbNotRenamed() throws Exception {
+    CrawlDBTestUtil.generateSeedList(fs, urlPath,
+        List.of("http://zzz.com/1.html"));
+    conf.setBoolean("db.preserve.backup", false);
+    new Injector(conf).inject(crawldbPath, urlPath);
+    Injector injector = new Injector(FaultyFileSystem.configure(conf,
+        Fault.RENAME_RETURNS_FALSE, "/current$"));
+    assertThrows(IOException.class, () -> injector.inject(crawldbPath, urlPath),
+        "Injector should fail if the CrawlDb cannot be installed");
+    assertTrue(fs.exists(new Path(crawldbPath, CrawlDb.LOCK_NAME)),
+        "Lock file should be kept if the CrawlDb installation failed");
+    assertTrue(fs.exists(new Path(crawldbPath, "old/part-r-00000")),
+        "Former CrawlDb should be kept if the CrawlDb installation failed");
+    assertEquals(1,
+        fs.globStatus(new Path(crawldbPath, "crawldb-*/part-r-00000")).length,
         "Job output should be kept if the CrawlDb installation failed");
   }
 

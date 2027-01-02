@@ -16,12 +16,17 @@
  */
 package org.apache.nutch.crawl;
 
+import org.apache.hadoop.conf.Configuration;
+import org.apache.hadoop.fs.Path;
 import org.apache.hadoop.io.Text;
 import org.apache.hadoop.util.ToolRunner;
+import org.apache.nutch.util.FaultyFileSystem;
+import org.apache.nutch.util.FaultyFileSystem.Fault;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 
 public class TestCrawlDbDeduplication extends TestCrawlDbReader {
@@ -54,6 +59,21 @@ public class TestCrawlDbDeduplication extends TestCrawlDbReader {
     // url2 is https://, so it should "survive" as "db_fetched":
     checkStatus(url1, CrawlDatum.STATUS_DB_DUPLICATE);
     checkStatus(url2, CrawlDatum.STATUS_DB_FETCHED);
+  }
+
+  @Test
+  public void testLockKeptIfInstallFails() throws Exception {
+    Configuration faulty = FaultyFileSystem.configure(conf,
+        Fault.RENAME_RETURNS_FALSE, "/crawldb/current$");
+    assertEquals(-1, ToolRunner.run(faulty, new DeduplicationJob(),
+        new String[] { testCrawlDb.toString() }));
+    assertTrue(fs.exists(new Path(testCrawlDb, CrawlDb.LOCK_NAME)),
+        "Lock file should be kept if the installation failed");
+    assertEquals(1,
+        fs.globStatus(new Path(testCrawlDb, "[0-9]*/part-r-00000")).length,
+        "Job output should be kept if the installation failed");
+    assertEquals(0, fs.globStatus(new Path(testCrawlDb, "dedup-temp-*")).length,
+        "List of duplicates should be deleted");
   }
 
   static class TestDedupReducer extends DeduplicationJob.DedupReducer<Text> {

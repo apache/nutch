@@ -49,6 +49,7 @@ import org.apache.nutch.net.URLFilters;
 import org.apache.nutch.net.URLNormalizers;
 import org.apache.nutch.parse.Outlink;
 import org.apache.nutch.parse.ParseData;
+import org.apache.nutch.util.FSUtils;
 import org.apache.nutch.util.HadoopFSUtil;
 import org.apache.nutch.util.LockUtil;
 import org.apache.nutch.util.NutchConfiguration;
@@ -68,6 +69,9 @@ public class LinkDb extends NutchTool implements Tool {
 
   public static final String CURRENT_NAME = "current";
   public static final String LOCK_NAME = ".locked";
+
+  /** Name of the database in log messages and exceptions */
+  private static final String NAME = "LinkDb";
 
   public LinkDb() {
     //default constructor
@@ -225,7 +229,7 @@ public class LinkDb extends NutchTool implements Tool {
     try {
       boolean success = job.waitForCompletion(true);
       if (!success) {
-        String message = NutchJob.getJobFailureLogMessage("LinkDb", job);
+        String message = NutchJob.getJobFailureLogMessage(NAME, job);
         LOG.error(message);
         LockUtil.removeLockFile(fs, lock);
         throw new RuntimeException(message);
@@ -247,7 +251,7 @@ public class LinkDb extends NutchTool implements Tool {
       try {
         boolean success = job.waitForCompletion(true);
         if (!success) {
-          String message = NutchJob.getJobFailureLogMessage("LinkDb", job);
+          String message = NutchJob.getJobFailureLogMessage(NAME, job);
           LOG.error(message);
           NutchJob.cleanupAfterFailure(newLinkDb, lock, fs);
           throw new RuntimeException(message);
@@ -304,22 +308,40 @@ public class LinkDb extends NutchTool implements Tool {
     return job;
   }
 
+  /**
+   * Installs the output of a job as the new LinkDb and removes the lock file.
+   * If the LinkDb cannot be replaced, this method keeps the lock file and the
+   * job output.
+   *
+   * @param job
+   *          the successfully finished job
+   * @param linkDb
+   *          the LinkDb to be replaced
+   * @throws IOException
+   *           if the installation fails. The LinkDb may be incomplete or
+   *           damaged then.
+   */
   public static void install(Job job, Path linkDb) throws IOException {
     Configuration conf = job.getConfiguration();
     Path newLinkDb = FileOutputFormat.getOutputPath(job);
     FileSystem fs = linkDb.getFileSystem(conf);
     Path old = new Path(linkDb, "old");
     Path current = new Path(linkDb, CURRENT_NAME);
-    if (fs.exists(current)) {
+    Path lock = new Path(linkDb, LOCK_NAME);
+    try {
+      if (fs.exists(current)) {
+        if (fs.exists(old))
+          fs.delete(old, true);
+        FSUtils.rename(fs, current, old);
+      }
+      fs.mkdirs(linkDb);
+      FSUtils.rename(fs, newLinkDb, current);
       if (fs.exists(old))
         fs.delete(old, true);
-      fs.rename(current, old);
+      LockUtil.removeLockFile(fs, lock);
+    } catch (IOException e) {
+      throw NutchJob.createInstallException(NAME, newLinkDb, linkDb, lock, e);
     }
-    fs.mkdirs(linkDb);
-    fs.rename(newLinkDb, current);
-    if (fs.exists(old))
-      fs.delete(old, true);
-    LockUtil.removeLockFile(fs, new Path(linkDb, LOCK_NAME));
   }
 
   public static void main(String[] args) throws Exception {
